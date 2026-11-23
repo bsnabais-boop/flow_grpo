@@ -767,6 +767,23 @@ def mixed_ratio_16_1gpu():
 def mixed_ratio_32_1gpu():
     return _mixed_ratio(3.2, "32")  # text-heavy: does alignment hold?
 
+def mixed_svm_ratio_16_1gpu():
+    # StitchVM in GRPO (2026-11-20, user priority: NoisyCLIP + StitchVM). Identical to mixed_ratio_16_1gpu (same weights,
+    # same PRM steps 4/6/8/10, same launcher = max-memory config) except the alignment judge: StitchVM A2 (NoisyCLIP tail
+    # distilled from OpenAI CLIP on on-policy trajectories; base-UNet head on z_t) instead of NoisyCLIP on Phi(x0_hat).
+    # Paired comparison with logs/phase3/mixed_ratio_16 (628204).
+    config = _mixed_ratio(1.6, "svm16")
+    config.sample.align_reward = 'stitchvm'
+    config.sample.stitchvm_dir = os.path.join(os.getcwd(), 'logs/stitchvm/A2_nctail_oaiteach_traj')
+    return config
+
+def mixed_ratio_16_lr6e4_1gpu():
+    # Large-batch fix test (2026-11-20): mixed_ratio_16 at 2048 imgs/optimizer step learned less than the 512/step runs at
+    # equal images (4x fewer updates, same lr). Same run with lr x2 (sqrt-batch rule); compare with mixed_ratio_16.
+    config = _mixed_ratio(1.6, "16_lr6e4")
+    config.train.learning_rate = 6e-4
+    return config
+
 def pickscore_flux():
     gpu_number=32
     config = compressibility()
@@ -1345,3 +1362,64 @@ def noisyclip_sd3_fast():
 
 def get_config(name):
     return globals()[name]()
+
+def mixed_ratio_16_b512_1gpu():
+    # Recipe fix (2026-11-21). The max-memory runs (2048 imgs per optimizer step) learned about half as much as the
+    # 512-imgs/step run at equal images (OCR +0.043 vs +0.072); lr x2 helped only a little (mixed_ratio_16_lr6e4).
+    # Back to 512 images per optimizer step, fully on-policy (1 step/epoch), but still with the max-memory batch
+    # shapes (sampling batch 256, training micro-batch 128 -> same ~77 GB; GPU throughput is flat from batch 64).
+    # Launcher train_mixed_b512.slurm: 2 x 256 imgs/epoch, 4 micro-batches, 300 epochs = 154k imgs. NoisyCLIP judge,
+    # ratio 1.6 (the weight study: 0.8-3.2 all equal). Compare with mixed_long_win23_wsched (512/epoch, schedule) and
+    # mixed_ratio_16 (2048/step).
+    # NoisyCLIP input: the per-step SD1.5 input maps from scripts/nc_adapter.py if that job selected them
+    # (logs/nc_adapter/v1/selected.json, read when this job starts); else the usual x0phi.
+    import json
+    config = _mixed_ratio(1.6, "16_b512")
+    ad = os.path.join(os.getcwd(), "logs/nc_adapter/v1")
+    sel = os.path.join(ad, "selected.json")
+    if os.path.exists(sel):
+        s = json.load(open(sel))
+        if s.get("use"):
+            config.sample.noisyclip_input = 'x0phit'
+            config.sample.nc_phi_t = os.path.join(ad, s["file"])
+    return config
+
+# ---- 2026-11-21 ablations on the b512 recipe (NoisyCLIP judge, ratio 1.6, 512 imgs/step, max-memory shapes) ----
+def mixed_b512_win01_1gpu():
+    # "Latent spark" question (slides: steer the global layout or the details?): SDE window / trained transitions at
+    # steps 0-1 (t=901,801: layout) instead of 2-3. Everything else = mixed_ratio_16_b512_1gpu.
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.sde_window_range = (0, 2)
+    config.save_dir = 'logs/phase3/mixed_b512_win01'
+    return config
+
+def mixed_b512_win45_1gpu():
+    # Same, window at steps 4-5 (t=501,401: later, details).
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.sde_window_range = (4, 6)
+    config.save_dir = 'logs/phase3/mixed_b512_win45'
+    return config
+
+def mixed_b512_orm_1gpu():
+    # Noisy judge vs final-image judge: alignment = OpenAI CLIP-L on the decoded FINAL image (outcome reward) instead
+    # of NoisyCLIP on Phi(x0_hat) at steps 4/6/8/10. Same weights (80 OCR / 50 align). CLIP-L is also an eval metric:
+    # judge it on PickScore / VQAScore.
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.align_reward = 'clip'
+    config.sample.noisyclip_input = 'x0phi'
+    config.sample.nc_phi_t = None
+    config.save_dir = 'logs/phase3/mixed_b512_orm'
+    return config
+
+def mixed_wsched_cont_1gpu():
+    # Push the score (2026-11-22, user go-ahead): continue the best NoisyCLIP model (mixed_long_win23_wsched epoch 500;
+    # 15 steps >= base 50 on every metric) for another 500 epochs with the end-point weights of its schedule (ratio 1.6
+    # = 80 OCR / 50 align, fixed), 512 imgs/step on-policy, max-memory batch shapes (train_mixed_b512.slurm). Fresh
+    # optimizer, KL still to the base model. checkpoint-N = epoch 500 + N in total. Window 2-3 unless an ablation wins.
+    config = mixed_ratio_16_b512_1gpu()
+    config.train.lora_path = 'logs/phase3/mixed_long_win23_wsched/checkpoints/checkpoint-500/lora'
+    config.save_dir = 'logs/phase3/mixed_wsched_cont'
+    # 2026-11-22: window 0-1 beat window 2-3 on the b512 recipe (confirmation OCR +0.053*, exact +2.5pp*, PickScore
+    # +0.002*/+0.005*) -> continue with window 0-1 (revisit if window 4-5 wins).
+    config.sample.sde_window_range = (0, 2)
+    return config

@@ -13,6 +13,12 @@ alignment "noisyclip": NoisyCLIP (Ramos et al., ECCV 2026, HF asiimo/noisyclip; 
           approximation. noisyclip_input: "zt" (the noisy latent, as in the paper), "x0" (the predicted clean latent) or
           "x0phi" (x0 with our SD1.5-fitted Phi). Supervisor (2026-11-11): use NoisyCLIP, do not train CLIP ourselves.
 
+alignment "stitchvm" (2026-11-20): StitchVM value model (flow_grpo/stitchvm.py, scripts/stitchvm_build.py; default
+          logs/stitchvm/A2_nctail_oaiteach_traj = NoisyCLIP tail distilled from OpenAI CLIP on on-policy trajectories) on
+          the noisy latent z_t itself: features of the first UNet down blocks (BASE UNet: LoRA disabled, so the judge
+          does not drift with the policy) -> stitch -> CLIP tail -> cosine with the CLIP text embedding. No x0, no VAE.
+          Needs set_unet(unet, null_embedding) from the trainer.
+
 Weight curriculum (supervisor's suggestion): weight_schedule = (ramp_epochs, align_end_frac[, ocr_start_frac]). Over the
 first ramp_epochs the OCR weight rises linearly ocr_start_frac*ocr_weight -> ocr_weight (supervisor 2026-11-11: do not
 start OCR at zero) and the alignment weight falls align_weight -> align_end_frac*align_weight
@@ -44,7 +50,7 @@ class MixedReward:
     def __init__(self, device, align="prm", prm_dir=None, phi_path=None, prm_steps=(3, 5, 7, 9),
                  align_weight=100.0, ocr_weight=80.0, clip_name="openai/clip-vit-large-patch14",
                  weight_schedule=None, prm_fracs=None, noisyclip_name="asiimo/noisyclip", noisyclip_input="zt",
-                 ocr_workers=0):
+                 ocr_workers=0, stitchvm_dir=None, nc_phi_t=None):
         from phase1_noisyclip import Clip, project, nc_project  # noqa: E402
         import flow_grpo.rewards
         self.device, self.align = device, align
@@ -68,11 +74,29 @@ class MixedReward:
             self.nclip = Clip(noisyclip_name, device)
             if noisyclip_input == "x0phi":
                 self.phi = torch.from_numpy(np.load(phi_path)).to(device)
+            elif noisyclip_input == "x0phit":  # per-step maps (10,5,3) from scripts/nc_adapter.py, NoisyCLIP frozen
+                self.phi_t = torch.from_numpy(np.load(nc_phi_t)).float().to(device)
+        if align == "stitchvm":
+            from flow_grpo.stitchvm import load_stitchvm
+            self.svm, meta = load_stitchvm(stitchvm_dir, device)
+            self.svm_head = meta["head"]
+            self.unet, self.null = None, None
         if align == "prm":
             from phase1_train_scorer import load_scorer
             self.scorer = load_scorer(prm_dir, clip_name, device)
             self.phi = torch.from_numpy(np.load(phi_path)).to(device)
         self._scores, self._text = None, None
+
+    def set_unet(self, unet, null_embedding):
+        """StitchVM head: the (LoRA-wrapped) policy UNet; its adapter is disabled while computing the head features."""
+        self.unet, self.null = unet, null_embedding
+
+    def _head(self, zt, t):
+        import contextlib
+        from flow_grpo.stitchvm import unet_head_features
+        off = self.unet.disable_adapter() if hasattr(self.unet, "disable_adapter") else contextlib.nullcontext()
+        with off:
+            return unet_head_features(self.unet, zt, t, self.null, [self.svm_head])[self.svm_head]
 
     def set_epoch(self, epoch):
         if not self.weight_schedule:
@@ -88,18 +112,32 @@ class MixedReward:
         """Call before sampling a batch; returns the x0 callback for pipeline_with_logprob."""
         if self.prm_fracs and num_steps:
             self.prm_steps = {min(num_steps - 1, max(0, int(round(f * num_steps)) - 1)) for f in self.prm_fracs}
+        self._num_steps = num_steps
         self._text = self.clip.text(list(prompts))
         self._scores = []
-        if self.align not in ("prm", "noisyclip"):
+        if self.align not in ("prm", "noisyclip", "stitchvm"):
             return None
 
         @torch.no_grad()
         def cb(i, t, x0, zt=None):
             if i not in self.prm_steps:
                 return
+            if self.align == "stitchvm":
+                assert self.unet is not None, "MixedReward.set_unet() was not called"
+                feat = self._head(zt, t)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    e = self.svm(feat)
+                self._scores.append((e.float() * self._text).sum(-1))
+                return
             if self.align == "noisyclip":
                 lat = zt if self.nc_input == "zt" else x0
-                rgb = self.project(x0.float(), self.phi) if self.nc_input == "x0phi" else self.nc_project(lat.float())
+                if self.nc_input == "x0phit":
+                    assert self._num_steps in (None, self.phi_t.shape[0]), "per-step Phi was fitted on the 10-step grid"
+                    rgb = self.project(x0.float(), self.phi_t[i])
+                elif self.nc_input == "x0phi":
+                    rgb = self.project(x0.float(), self.phi)
+                else:
+                    rgb = self.nc_project(lat.float())
                 e = self.nclip.image(rgb)
                 self._scores.append((e.float() * self._text).sum(-1))
                 return
@@ -116,7 +154,7 @@ class MixedReward:
         With the OCR pool the OCR runs on CPU workers while the caller samples the next batch; without it the OCR runs
         inside finish(). The reward weights are those of the current epoch (captured here)."""
         B = len(prompts)
-        if self.align in ("prm", "noisyclip"):
+        if self.align in ("prm", "noisyclip", "stitchvm"):
             assert len(self._scores) == len(self.prm_steps), "pipeline did not call the x0 callback"
             align = torch.stack(self._scores, 1).mean(1)
         else:

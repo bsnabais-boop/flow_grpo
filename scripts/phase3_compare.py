@@ -23,11 +23,16 @@ def per_prompt(x, pid):
 
 
 def metrics(d, name):
-    m = {"CLIP": d["clip"], "PickScore": d["pick"]}
+    m = {"CLIP": d["clip"]}
+    if not np.isnan(d["pick"]).all():
+        m["PickScore"] = d["pick"]
+    if "vqa" in d.files:  # scripts/judge_eval.py (Qwen2-VL VQAScore, independent of the CLIP family)
+        m["VQAScore"] = d["vqa"]
     if name == "ocr":
-        m["OCR"] = d["ocr"]
-        m["exact"] = (d["ocr"] >= 1.0).astype(float)
-    else:
+        if "ocr" in d.files:
+            m["OCR"] = d["ocr"]
+            m["exact"] = (d["ocr"] >= 1.0).astype(float)
+    elif "neg" in d.files:
         ok = (d["clip"][:, None] > d["neg"]).astype(float)
         ok[np.isnan(d["neg"])] = np.nan
         m["neg_acc"] = np.nanmean(ok, 1)

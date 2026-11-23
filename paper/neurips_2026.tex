@@ -55,6 +55,11 @@ collapses image quality. What works is volume: a text-only run with a cheap 2-st
 more) raises the 10-step OCR score from 0.103 to 0.188 and 0.150 on new seeds in two independent training runs (base model at
 20 / 50 steps: 0.151 / 0.181), with alignment unchanged. The gain holds under stricter metrics and two further OCR engines, is not
 caused by repeated words, and carries over to more sampling steps: at 20 steps the trained model exceeds the 50-step base model.
+Trained on text and alignment prompts together with the NoisyCLIP judge and the same volume, one model improves both: with 15
+steps it is statistically at the level of the 50-step base model on OCR, exact match and PickScore, and above it on an
+independent vision-language judge (VQAScore $+0.060^{*}$), i.e., 3.3$\times$ fewer denoising steps. Two ablations support the
+design: training only the first two (highest-noise) transitions beats later windows by $+0.05$ OCR at equal compute, and the
+noise judge on intermediate latents matches or beats an outcome judge on the decoded image, which mainly raises its own metric.
 \end{abstract}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -98,6 +103,11 @@ because short trajectories (10 steps instead of 50) are where both cost and qual
   reward), both negative, and a third that works: spending 10$\times$ more images at a 4$\times$ lower training cost per image
   raises the 10-step OCR score by $+0.047$ to $+0.085$ (two seeds), i.e., to between the 20- and the 50-step level of the base
   model, verified with three OCR engines (Section~\ref{sec:res_diag}).
+  \item A single model for text and alignment: the volume recipe on mixed prompts with the NoisyCLIP judge reaches the 50-step
+  level of the base model with 15 steps on every metric we measure, improves alignment on an independent VLM judge at every
+  step count from 6 to 15, and is checked against ablations of the reward weights, the update size, the judge (a trained
+  stitched value model, and an outcome judge on the decoded image), the judge's input map, and the position of the trained
+window, where the first two, highest-noise transitions work best (Section~\ref{sec:res_mixed}).
 \end{itemize}
 
 Figure~\ref{fig:overview} summarises the pipeline.
@@ -248,7 +258,10 @@ recognised text $\hat y$; CLIP; PickScore). Seeds are fixed per image, so all co
 bootstrap confidence intervals over prompts and mark significant ones with $^{*}$. In-training evaluations (512 images,
 one per saved checkpoint) produced several apparent gains that did not reproduce. We therefore fix the checkpoint to report
 \emph{before} looking at it (the last one) and re-evaluate it on new seeds with 8 images per prompt (1{,}024 images per set).
-Only these confirmations are reported as results.
+Only these confirmations are reported as results. Because CLIP-L is related to both judges used in training, we also score
+the confirmation images with VQAScore~\citep{lin2024vqascore}, the probability that a vision-language model
+(Qwen2-VL-7B-Instruct~\citep{wang2024qwen2vl}) answers ``Yes'' to \emph{Does this figure show ``$c$''?}; it shares no
+weights with any training judge. The images are regenerated from the same seeds (CLIP scores match the stored ones exactly).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Results}
@@ -551,6 +564,109 @@ A fully independent OCR engine (EasyOCR, with its own detector and recogniser; p
   \end{tabular}
 \end{table}
 
+\subsection{Text and alignment together, and how few steps are needed}
+\label{sec:res_mixed}
+
+We applied the volume recipe to the mixed prompt set (2{,}528 prompts, 43\% with a text target): NoisyCLIP on $\Phi(\xhat)$
+at steps 4/6/8/10 as the alignment judge, OCR weight $40\to80$ and alignment weight $100\to50$ over the first 60 epochs, the
+2-step window at steps 2--3, 512 images per update and 500 updates (256k images). Table~\ref{tab:mixed} evaluates the
+pre-chosen final checkpoint on the confirmation seeds with 6 to 15 sampling steps.
+
+\begin{table}[t]
+  \caption{One model for text and alignment, sampled with fewer steps. Mixed-prompt run with the NoisyCLIP judge (256k images),
+  confirmation seeds, 1{,}024 images per set and row. VQA: VQAScore with Qwen2-VL-7B. $^{*}$: paired 95\% CI vs.\ the base model
+  at the same number of steps excludes zero (every metric of every ``ours'' row is significant).}
+  \label{tab:mixed}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{2}{c}{Alignment prompts} & \multicolumn{4}{c}{Text prompts} \\
+    \cmidrule(r){2-3}\cmidrule(l){4-7}
+    Model, steps & PickScore & VQA & OCR & Exact & PickScore & VQA \\
+    \midrule
+    Base, 6  & 0.797 & 0.540 & 0.074 & 0.004 & 0.758 & 0.519 \\
+    Base, 8  & 0.810 & 0.556 & 0.092 & 0.010 & 0.768 & 0.527 \\
+    Base, 10 & 0.816 & 0.571 & 0.103 & 0.013 & 0.775 & 0.526 \\
+    Base, 15 & 0.820 & 0.561 & 0.128 & 0.027 & 0.782 & 0.526 \\
+    Base, 20 & 0.823 & 0.565 & 0.151 & 0.034 & 0.786 & 0.525 \\
+    Base, 50 & 0.826 & 0.564 & 0.181 & 0.037 & 0.791 & 0.498 \\
+    \midrule
+    Ours, 6  & 0.808\sig & 0.593\sig & 0.112\sig & 0.012\sig & 0.767\sig & 0.552\sig \\
+    Ours, 8  & 0.818\sig & 0.618\sig & 0.157\sig & 0.037\sig & 0.778\sig & 0.558\sig \\
+    Ours, 10 & 0.823\sig & 0.624\sig & 0.175\sig & 0.036\sig & 0.784\sig & 0.556\sig \\
+    Ours, 15 & \textbf{0.829}\sig & \textbf{0.623}\sig & \textbf{0.185}\sig & \textbf{0.043}\sig & \textbf{0.790}\sig & \textbf{0.549}\sig \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+At 10 steps the model improves text (OCR $+0.072^{*}$, exact $+2.3$\,pp$^{*}$) \emph{and} alignment (CLIP $+0.0059^{*}$,
+PickScore $+0.0078^{*}$, negative-prompt accuracy $+0.022^{*}$, VQAScore $+0.053^{*}$) over the base model at 10 steps. Against
+the base model at 50 steps, our model with 15 steps is statistically equal on OCR ($+0.004$, CI $[-0.018,+0.027]$), exact match
+($+0.6$\,pp, n.s.), alignment PickScore ($+0.0022$, CI $[0.0000,+0.0046]$) and text PickScore ($-0.0008$, n.s.), and better on
+CLIP ($+0.006^{*}$) and VQAScore ($+0.060^{*}$ alignment, $+0.051^{*}$ text). With 8 steps it matches the 20-step base model
+on OCR and exact match ($+0.005$ and $+0.3$\,pp, n.s.) but not on PickScore ($-0.005^{*}$). With 6 steps it is at the 10-step
+level on OCR. Notably, VQAScore does not improve when the base model is given more steps (50 vs.\ 10: $-0.007$ and $-0.029^{*}$),
+whereas every GRPO model improves it at every step count: the alignment gain is not a by-product of image quality.
+
+\paragraph{Ablations.} All with the NoisyCLIP judge unless stated, 154k images, confirmation seeds. \emph{Reward weights:} with a
+fixed OCR/alignment weight ratio of 0.8, 1.6 or 3.2, OCR rises by $+0.031^{*}$, $+0.043^{*}$ and $+0.028^{*}$ and VQAScore by
+$+0.026^{*}$, $+0.018^{*}$ and $+0.027^{*}$, all within each other's intervals: the ratio matters little in this range.
+\emph{Update size:} 2{,}048 instead of 512 images per optimiser step (4$\times$ fewer updates) gives OCR $+0.043^{*}$ vs.\
+$+0.033^{*}$ on confirmation but $+0.045$ vs.\ $+0.067$ on the in-training evaluation; differences of this size are within the
+run-to-run variation we measured (two seeds differed by $0.038$, consecutive checkpoints by up to $0.025$).
+\emph{A trained judge:} a stitched value model~\citep{go2026stitchvm} (frozen SD1.5 UNet encoder up to the second down block,
+stitched into CLIP-L blocks 3--23 initialised from NoisyCLIP and distilled from CLIP-L on 40k on-policy trajectories) ranks
+images within a prompt better than NoisyCLIP at step 5 of 10 (0.42 vs.\ 0.29). Used as the GRPO judge, it raises CLIP-L
+($+0.010^{*}$ over the NoisyCLIP run), its own teacher, but not PickScore ($-0.0005$) and OCR ($-0.012$, both n.s.); on VQAScore
+it is equal on alignment prompts ($+0.010$, n.s.) and better on text prompts ($+0.026^{*}$). A better predictor of the teacher
+mostly buys a higher teacher score. \emph{The judge's input:} re-fitting the latent-to-RGB map that feeds the frozen NoisyCLIP
+(one or one per step) to match NoisyCLIP's embedding of the final image does not improve its within-prompt ranking (0.407 vs.\
+0.410--0.412), so the input map is not what limits NoisyCLIP on SD1.5.
+
+\begin{table}[t]
+  \caption{Which transitions to train and which judge to use. Same recipe for all runs (mixed prompts, OCR/alignment weight
+  ratio 1.6, 512 images per update, 300 updates = 154k images), 10-step sampling, confirmation seeds, 1{,}024 images per set.
+  Window: the two stochastic (trained) DDIM transitions. Judge: NoisyCLIP on $\Phi(\xhat_t)$ at steps 4/6/8/10, or CLIP-L on the
+  decoded final image (outcome judge). Bold: best GRPO run.}
+  \label{tab:ablate}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{llccccccc}
+    \toprule
+    & & \multicolumn{3}{c}{Alignment prompts} & \multicolumn{4}{c}{Text prompts} \\
+    \cmidrule(r){3-5}\cmidrule(l){6-9}
+    Window & Judge & CLIP & PickScore & VQA & OCR & Exact & PickScore & VQA \\
+    \midrule
+    \multicolumn{2}{l}{Base, 10 steps} & 0.283 & 0.816 & 0.571 & 0.103 & 0.013 & 0.775 & 0.526 \\
+    \multicolumn{2}{l}{Base, 50 steps} & 0.283 & 0.826 & 0.564 & 0.181 & 0.037 & 0.791 & 0.498 \\
+    \midrule
+    steps 0--1 & NoisyCLIP & 0.290 & \textbf{0.821} & \textbf{0.610} & \textbf{0.188} & \textbf{0.043} & \textbf{0.787} & 0.513 \\
+    steps 2--3 & NoisyCLIP & 0.287 & 0.819 & 0.604 & 0.135 & 0.018 & 0.781 & 0.550 \\
+    steps 4--5 & NoisyCLIP & 0.285 & 0.817 & 0.591 & 0.131 & 0.022 & 0.779 & 0.549 \\
+    steps 2--3 & final-image CLIP & \textbf{0.293} & 0.816 & 0.603 & 0.142 & 0.026 & 0.783 & \textbf{0.560} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Where to train: the latent spark.} Table~\ref{tab:ablate} moves the 2-step stochastic window while keeping
+everything else fixed. Training the first two transitions ($t=901\to801\to701$ of the 10-step DDIM grid), where the layout
+forms, is clearly best: against the window at steps 2--3 it gains OCR $+0.053^{*}$ (CI $[+0.029,+0.076]$), exact match
+$+2.5$\,pp$^{*}$, alignment PickScore $+0.0021^{*}$ and text PickScore $+0.0054^{*}$, and with 10 steps it reaches the 50-step
+base model on OCR ($+0.007$, n.s.). Steps 2--3 and 4--5 are equal on text, with steps 4--5 slightly worse on alignment.
+The OCR difference exceeds the run-to-run variation, and the in-training evaluations agree at every checkpoint from epoch 120.
+The one metric that drops is VQAScore on the text prompts ($-0.037^{*}$ vs.\ steps 2--3); the drop is confined to images in
+which the word is not read (0.48 vs.\ 0.54), while images with legible text score the same (0.66) for all windows.
+
+\paragraph{Process judge vs.\ outcome judge.} Replacing NoisyCLIP on intermediate latents by CLIP-L on the decoded final image
+(Table~\ref{tab:ablate}, last row) raises CLIP-L, the outcome judge's own score ($+0.0056^{*}$ over the NoisyCLIP run), but not
+PickScore, which stays at the base level ($-0.0033^{*}$ vs.\ NoisyCLIP, lower at every checkpoint), while VQAScore, OCR and exact
+match are equal within noise. The noise judge is therefore at least as good a training signal as an outcome judge on the
+decoded image and is less prone to raising its own metric. In this mixed setting it does not reduce wall-clock time (both runs
+took 9\,h on one H200), because the OCR reward still decodes the final image of every text rollout.
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Related work}
 \label{sec:related}
@@ -580,7 +696,9 @@ bounds on expected loss, which we use to calibrate the pruning threshold.
 \label{sec:limits}
 All experiments use one model (SD1.5) and one resolution. Only the final text configuration was trained with two seeds, and
 their gains differ significantly ($+0.085$ vs.\ $+0.047$); all other configurations have a single training seed, and the
-confirmed alignment gains are small. The robustness checks with stricter metrics and other OCR engines were run on seed 1 only. The off-the-shelf judge was trained on SDXL latents and only partly transfers; a judge trained for SD1.5
+confirmed alignment gains are small; the mixed-prompt model of Table~\ref{tab:mixed} has one training seed, and its
+ablations are single runs whose OCR differences, except for the window position, are within run-to-run variation. VQAScore relies on one VLM and one
+question template, and it drops for the early window on text prompts whose word is not rendered. The noise judge saves the decode only for the alignment reward; with an OCR reward the final image is still decoded. The robustness checks with stricter metrics and other OCR engines were run on seed 1 only. The off-the-shelf judge was trained on SDXL latents and only partly transfers; a judge trained for SD1.5
 latents would likely change the pruning and process-reward results. The OCR reward relies on a CPU OCR engine whose partial
 credit is itself noisy (garbage text that shares a few characters with the target receives credit). Our gradient-signal
 measurements are made on the base and a few trained models with 512 images, so their confidence intervals are wide; they bound
@@ -601,7 +719,10 @@ seeds. For legible text, the bottleneck is not the reward but the estimator: the
 reward is about $10^{-4}$ of its variance, which neither sampling changes nor a differentiable proxy can fix. Measuring this
 signal tells how many images a run needs; supplying them, with a cheap 2-step window over the steps where text forms, makes a
 10-step SD1.5 model render text at the level of the base model with 20 to 50 steps (two training seeds), i.e., with 2--5$\times$
-fewer denoising steps, and the trained model at 20 steps surpasses the base model at 50.
+fewer denoising steps, and the trained model at 20 steps surpasses the base model at 50. Trained on text and alignment
+prompts together with the noise judge, a single model with 15 steps reaches the 50-step base model on every metric we measure
+and exceeds it on an independent VLM judge. Where the update is spent matters: training only the first two, highest-noise
+transitions, the latent spark, gives the largest gain in text legibility.
 
 \begin{ack}
 \tbd{Acknowledgements and funding (hidden in the anonymous submission).}

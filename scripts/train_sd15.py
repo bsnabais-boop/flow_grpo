@@ -553,7 +553,12 @@ def main(_):
                                    prm_fracs=config.sample.get("prm_fracs", None),
                                    noisyclip_name=config.sample.get("noisyclip_name", "asiimo/noisyclip"),
                                    noisyclip_input=config.sample.get("noisyclip_input", "zt"),
-                                   ocr_workers=int(config.sample.get("ocr_workers", 0)))
+                                   ocr_workers=int(config.sample.get("ocr_workers", 0)),
+                                   stitchvm_dir=config.sample.get("stitchvm_dir", None),
+                                   nc_phi_t=config.sample.get("nc_phi_t", None))
+        if config.sample.align_reward == "stitchvm":   # base-UNet head (LoRA disabled inside MixedReward)
+            mixed_reward.set_unet(pipeline.unet, compute_text_embeddings([""], text_encoder, tokenizer,
+                                                                         device=accelerator.device))
 
     if config.prompt_fn == "general_ocr":
         train_dataset = TextPromptDataset(config.dataset, 'train')

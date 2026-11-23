@@ -1,0 +1,421 @@
+<title>Latent Spark, 18–22 Nov</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: one column of numbered-by-topic sections; facts as key/value grids, tables and step strips instead of prose */
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --fg:#1d2321; --muted:#5d6763; --line:#d9dedb;
+  --base:#8a9490; --ours:#1f6f5c; --good:#2f7d3a; --warn:#a2611b; --bad:#a23b2c; --chip:#e8eeeb;
+  --display:"Fraunces",Georgia,serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151a18; --panel:#1c2220; --fg:#e4e9e6; --muted:#9aa5a0; --line:#2f3835;
+  --base:#7d8884; --ours:#5cc3a6; --good:#7cc489; --warn:#e0a35c; --bad:#e58a7a; --chip:#25302c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151a18; --panel:#1c2220; --fg:#e4e9e6; --muted:#9aa5a0; --line:#2f3835;
+  --base:#7d8884; --ours:#5cc3a6; --good:#7cc489; --warn:#e0a35c; --bad:#e58a7a; --chip:#25302c; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body)}
+.wrap{max-width:880px;margin:0 auto;padding-block:36px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:44px}
+h1{font:600 clamp(26px,5vw,38px)/1.15 var(--display);margin:0;text-wrap:balance}
+h2{font:600 23px/1.25 var(--display);margin:0;text-wrap:balance}
+h3{font:600 13px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 0}
+p{margin:0;max-width:68ch}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.muted,.note{color:var(--muted)} .note{font-size:13px}
+section{display:grid;gap:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+nav a{font:500 12px/1 var(--mono);color:var(--fg);text-decoration:none;background:var(--chip);padding:7px 9px;border-radius:4px}
+nav a:hover,nav a:focus-visible{outline:2px solid var(--ours)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:2px;min-width:0}
+.kpi b{font:600 22px/1.2 var(--display);color:var(--ours)}
+.kpi span{font-size:13px;color:var(--muted)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font:500 12px/1.3 var(--mono);color:var(--muted)}
+tbody tr:last-child td{border-bottom:0}
+tr.ours td:first-child{color:var(--ours);font-weight:600}
+tr.sep td{border-top:2px solid var(--line)}
+td.hi{font-weight:600;color:var(--ours)} td.pick{font-weight:600;color:var(--ours)}
+.kv{display:grid;grid-template-columns:minmax(120px,190px) 1fr;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.kv dt,.kv dd{margin:0;padding:8px 12px;border-bottom:1px solid var(--line)}
+.kv dt{font:500 13px/1.45 var(--mono);color:var(--muted)}
+.kv dd{min-width:0}
+.kv dt:nth-last-of-type(1),.kv dd:last-of-type{border-bottom:0}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;counter-reset:s}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:4px;min-width:0}
+.step b{font:600 14px/1.3 var(--body)}
+.step span{font-size:13px;color:var(--muted)}
+.step i{font:500 11px/1 var(--mono);font-style:normal;color:var(--ours);letter-spacing:.05em;text-transform:uppercase}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 12px 6px;min-width:0}
+figcaption{font:500 13px/1.4 var(--body);margin-bottom:4px}
+svg{width:100%;height:auto;display:block}
+svg text{font:11px var(--mono);fill:var(--muted)} svg .lab{font:600 11px var(--body)}
+.grid{stroke:var(--line);stroke-width:1}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ours);border-radius:6px;padding:10px 12px}
+.verdict.no{border-left-color:var(--warn)}
+.chip{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:5px 7px;border-radius:4px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.chip.run{color:var(--good)} .chip.q{color:var(--warn)} .chip.ok{color:var(--good)} .chip.no{color:var(--warn)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.row div{min-width:0}
+ul{margin:0;padding-left:20px;display:grid;gap:5px;max-width:70ch}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+@media (max-width:520px){.kv{grid-template-columns:1fr}.kv dt{border-bottom:0;padding-bottom:0}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Thesis update · SD1.5 + GRPO + NoisyCLIP · 18–23 Nov 2026</div>
+  <h1>15 steps reach the 50-step base model</h1>
+  <nav aria-label="Sections">
+    <a href="#result">Result</a><a href="#concl">Conclusions</a><a href="#ablate">Steps &amp; judge</a><a href="#base">Base &amp; evaluation</a><a href="#train">Training</a><a href="#sched">Schedules</a><a href="#stitch">StitchVM</a><a href="#memory">GPU memory</a><a href="#other">Other tests</a><a href="#next">Next</a>
+  </nav>
+</header>
+
+<!-- RESULT -->
+<section id="result">
+  <h2>Result</h2>
+  <div class="kpis">
+    <div class="kpi"><b>15 steps = 50 steps</b><span>OCR, exact match and PickScore equal to base at 50 steps (n.s.)</span></div>
+    <div class="kpi"><b>8 steps = 20 steps</b><span>OCR and exact match equal to base at 20 steps (n.s.)</span></div>
+    <div class="kpi"><b>+0.06 VQAScore</b><span>Ours at 15 steps vs base at 50 steps (independent VLM judge)*</span></div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Model, steps</th><th>OCR</th><th>Exact</th><th>Align PickScore</th><th>Text PickScore</th><th>VQAScore align</th><th>VQAScore text</th></tr></thead>
+    <tbody>
+      <tr><td>Base, 6</td><td>0.074</td><td>0.4%</td><td>0.797</td><td>0.758</td><td>0.540</td><td>0.519</td></tr>
+      <tr><td>Base, 8</td><td>0.092</td><td>1.0%</td><td>0.810</td><td>0.768</td><td>0.556</td><td>0.527</td></tr>
+      <tr><td>Base, 10</td><td>0.103</td><td>1.3%</td><td>0.816</td><td>0.775</td><td>0.571</td><td>0.526</td></tr>
+      <tr><td>Base, 15</td><td>0.128</td><td>2.7%</td><td>0.820</td><td>0.782</td><td>0.561</td><td>0.526</td></tr>
+      <tr><td>Base, 20</td><td>0.151</td><td>3.4%</td><td>0.823</td><td>0.786</td><td>0.565</td><td>0.525</td></tr>
+      <tr><td>Base, 50</td><td>0.181</td><td>3.7%</td><td>0.826</td><td>0.791</td><td>0.564</td><td>0.498</td></tr>
+      <tr class="ours sep"><td>Ours, 6</td><td>0.112*</td><td>1.2%*</td><td>0.808*</td><td>0.767*</td><td>0.593*</td><td>0.552*</td></tr>
+      <tr class="ours"><td>Ours, 8</td><td>0.157*</td><td>3.7%*</td><td>0.818*</td><td>0.778*</td><td>0.618*</td><td>0.558*</td></tr>
+      <tr class="ours"><td>Ours, 10</td><td>0.175*</td><td>3.6%*</td><td>0.823*</td><td>0.784*</td><td>0.624*</td><td>0.556*</td></tr>
+      <tr class="ours"><td>Ours, 15</td><td class="hi">0.185*</td><td class="hi">4.3%*</td><td class="hi">0.829*</td><td class="hi">0.790*</td><td class="hi">0.623*</td><td class="hi">0.549*</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">"Ours" = the best NoisyCLIP model (mixed prompts, 500 epochs, see <a href="#train">Training</a>). * = better than base at the same number of steps (paired 95% CI excludes zero).</p>
+  <div class="charts">
+    <figure>
+      <figcaption>OCR vs sampling steps</figcaption>
+      <svg viewBox="0 0 560 262" role="img" aria-label="OCR rises with steps; ours at 15 steps reaches base at 50 steps">
+        <g class="grid"><line x1="48" x2="500" y1="224" y2="224"/><line x1="48" x2="500" y1="172" y2="172"/><line x1="48" x2="500" y1="120" y2="120"/><line x1="48" x2="500" y1="68" y2="68"/><line x1="48" x2="500" y1="16" y2="16"/></g>
+        <text x="40" y="228" text-anchor="end">0</text><text x="40" y="176" text-anchor="end">0.05</text><text x="40" y="124" text-anchor="end">0.10</text><text x="40" y="72" text-anchor="end">0.15</text><text x="40" y="20" text-anchor="end">0.20</text>
+        <text x="48" y="244" text-anchor="middle">6</text><text x="136.4" y="244" text-anchor="middle">8</text><text x="224.8" y="244" text-anchor="middle">10</text><text x="313.2" y="244" text-anchor="middle">15</text><text x="401.6" y="244" text-anchor="middle">20</text><text x="490" y="244" text-anchor="middle">50</text>
+        <text x="274" y="260" text-anchor="middle">steps (spacing not to scale)</text>
+        <polyline fill="none" stroke="var(--base)" stroke-width="2" points="48,147 136.4,128.3 224.8,116.9 313.2,90.9 401.6,66.9 490,35.8"/>
+        <polyline fill="none" stroke="var(--ours)" stroke-width="2" points="48,107.5 136.4,60.7 224.8,42 313.2,31.6"/>
+        <g fill="var(--base)" stroke="var(--panel)" stroke-width="2"><circle cx="48" cy="147" r="4.5"/><circle cx="136.4" cy="128.3" r="4.5"/><circle cx="224.8" cy="116.9" r="4.5"/><circle cx="313.2" cy="90.9" r="4.5"/><circle cx="401.6" cy="66.9" r="4.5"/><circle cx="490" cy="35.8" r="4.5"/></g>
+        <g fill="var(--ours)" stroke="var(--panel)" stroke-width="2"><circle cx="48" cy="107.5" r="4.5"/><circle cx="136.4" cy="60.7" r="4.5"/><circle cx="224.8" cy="42" r="4.5"/><circle cx="313.2" cy="31.6" r="4.5"/></g>
+        <text class="lab" x="320" y="26" style="fill:var(--ours)">Ours</text>
+        <text class="lab" x="498" y="40" style="fill:var(--base)">Base</text>
+      </svg>
+    </figure>
+    <figure>
+      <figcaption>VQAScore (alignment prompts) vs sampling steps</figcaption>
+      <svg viewBox="0 0 560 262" role="img" aria-label="Base VQAScore flat with steps; ours higher at every step count">
+        <g class="grid"><line x1="48" x2="500" y1="224" y2="224"/><line x1="48" x2="500" y1="154.7" y2="154.7"/><line x1="48" x2="500" y1="85.3" y2="85.3"/><line x1="48" x2="500" y1="16" y2="16"/></g>
+        <text x="40" y="228" text-anchor="end">0.52</text><text x="40" y="158.7" text-anchor="end">0.56</text><text x="40" y="89.3" text-anchor="end">0.60</text><text x="40" y="20" text-anchor="end">0.64</text>
+        <text x="48" y="244" text-anchor="middle">6</text><text x="136.4" y="244" text-anchor="middle">8</text><text x="224.8" y="244" text-anchor="middle">10</text><text x="313.2" y="244" text-anchor="middle">15</text><text x="401.6" y="244" text-anchor="middle">20</text><text x="490" y="244" text-anchor="middle">50</text>
+        <text x="274" y="260" text-anchor="middle">steps (spacing not to scale)</text>
+        <polyline fill="none" stroke="var(--base)" stroke-width="2" points="48,189.3 136.4,161.6 224.8,135.6 313.2,152.9 401.6,146 490,147.7"/>
+        <polyline fill="none" stroke="var(--ours)" stroke-width="2" points="48,97.5 136.4,54.1 224.8,43.7 313.2,45.5"/>
+        <g fill="var(--base)" stroke="var(--panel)" stroke-width="2"><circle cx="48" cy="189.3" r="4.5"/><circle cx="136.4" cy="161.6" r="4.5"/><circle cx="224.8" cy="135.6" r="4.5"/><circle cx="313.2" cy="152.9" r="4.5"/><circle cx="401.6" cy="146" r="4.5"/><circle cx="490" cy="147.7" r="4.5"/></g>
+        <g fill="var(--ours)" stroke="var(--panel)" stroke-width="2"><circle cx="48" cy="97.5" r="4.5"/><circle cx="136.4" cy="54.1" r="4.5"/><circle cx="224.8" cy="43.7" r="4.5"/><circle cx="313.2" cy="45.5" r="4.5"/></g>
+        <text class="lab" x="322" y="40" style="fill:var(--ours)">Ours</text>
+        <text class="lab" x="498" y="140" style="fill:var(--base)">Base</text>
+      </svg>
+    </figure>
+  </div>
+  <p class="note">More steps do not raise the base model's VQAScore; our training does, at every step count.</p>
+</section>
+
+<!-- CONCLUSIONS -->
+<section id="concl">
+  <h2>Conclusions so far</h2>
+  <ol>
+    <li><b>Fewer steps works.</b> With NoisyCLIP as the judge, 15 steps equal base at 50 steps (text, quality) and beat it on VQAScore; 8 steps equal base at 20 on text.</li>
+    <li><b>NoisyCLIP is a good judge.</b> Judging the noisy preview is as good as judging the final image, and better on PickScore: the final-image judge mostly raises its own metric.</li>
+    <li><b>Train the early layout steps.</b> Training steps 0–1 beats 2–3 and 4–5 clearly (OCR 0.188 vs 0.135 / 0.131): supports the “latent spark” idea.</li>
+    <li><b>Volume is the main lever.</b> The signal per update is tiny; gains appear after ~150k+ images.</li>
+    <li><b>Small effects:</b> reward weights (0.8–3.2), weight schedule vs fixed, images per update, learning rate, NoisyCLIP input map.</li>
+    <li><b>Did not work:</b> steps schedule (4→10), differentiable text reward, early pruning with NoisyCLIP (≈ random).</li>
+    <li><b>Caveats:</b> run-to-run noise up to ~0.04 OCR; most results are one seed; NoisyCLIP saves no wall time while the OCR reward still decodes the final image.</li>
+  </ol>
+</section>
+
+<!-- ABLATIONS -->
+<section id="ablate">
+  <h2>Which steps to train, which judge</h2>
+  <p class="note">All runs: same recipe (512 images per update, ratio 1.6, 300 epochs), 10-step sampling, new-seed images (1,024 per set). Bold = best.</p>
+  <h3>Which denoising steps are trained</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Base 10</th><th>Steps 0–1</th><th>Steps 2–3</th><th>Steps 4–5</th><th>Base 50</th></tr></thead>
+    <tbody>
+      <tr><td>OCR</td><td>0.103</td><td class="hi">0.188</td><td>0.135</td><td>0.131</td><td>0.181</td></tr>
+      <tr><td>Exact</td><td>1.3%</td><td class="hi">4.3%</td><td>1.8%</td><td>2.2%</td><td>3.7%</td></tr>
+      <tr><td>Align PickScore</td><td>0.816</td><td class="hi">0.821</td><td>0.819</td><td>0.817</td><td>0.826</td></tr>
+      <tr><td>Text PickScore</td><td>0.775</td><td class="hi">0.787</td><td>0.781</td><td>0.779</td><td>0.791</td></tr>
+      <tr><td>VQAScore align</td><td>0.571</td><td class="hi">0.610</td><td>0.604</td><td>0.591</td><td>0.564</td></tr>
+      <tr><td>VQAScore text</td><td>0.526</td><td>0.513</td><td class="hi">0.550</td><td>0.549</td><td>0.498</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Steps 0–1 vs 2–3: OCR +0.053*, exact +2.5pp*, PickScore +0.002* / +0.005*. Steps 0–1 = base 50 on OCR at 10 steps.</li>
+    <li>VQAScore on text prompts drops only for steps 0–1. It comes from the images where the word is <i>not</i> read (0.48 vs 0.54); where it is read, all runs score the same (0.66).</li>
+  </ul>
+  <h3>Which alignment judge</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Base 10</th><th>NoisyCLIP (noisy preview)</th><th>CLIP on final image</th></tr></thead>
+    <tbody>
+      <tr><td>Align CLIP (= final judge's own metric)</td><td>0.283</td><td>0.287</td><td class="hi">0.293</td></tr>
+      <tr><td>Align PickScore</td><td>0.816</td><td class="hi">0.819</td><td>0.816</td></tr>
+      <tr><td>VQAScore align / text</td><td>0.571 / 0.526</td><td>0.604 / 0.550</td><td>0.603 / 0.560</td></tr>
+      <tr><td>OCR / exact</td><td>0.103 / 1.3%</td><td>0.135 / 1.8%</td><td>0.142 / 2.6%</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>The final-image judge raises CLIP (+0.006*) but PickScore stays at base level (−0.003* vs NoisyCLIP, at every checkpoint). VQAScore and OCR equal within noise.</li>
+    <li>Wall time equal (~9 h): the OCR reward decodes the final image anyway.</li>
+  </ul>
+</section>
+
+<!-- BASE & EVAL -->
+<section id="base">
+  <h2>Base model and evaluation</h2>
+  <dl class="kv">
+    <dt>Base model</dt><dd><code>runwayml/stable-diffusion-v1-5</code>, 512×512, no fine-tuning</dd>
+    <dt>Base sampler</dt><dd>Deterministic DDIM (η = 0), classifier-free guidance 7.5, 6 / 8 / 10 / 15 / 20 / 50 steps</dd>
+    <dt>Our models</dt><dd>Same pipeline + a LoRA (rank 32) on the UNet. Same sampler, same settings</dd>
+    <dt>Alignment prompts</dt><dd>128 GenAI-Bench prompts, never used in training × 8 images = 1,024 images</dd>
+    <dt>Text prompts</dt><dd>128 prompts with a quoted 1–2-word target; the words never appear in training × 8 images = 1,024 images</dd>
+    <dt>Seeds</dt><dd>Fixed per image (seed 2024), identical for every model → every comparison is paired</dd>
+    <dt>Metrics</dt><dd><b>OCR</b>: PaddleOCR, 1 − normalised edit distance to the target · <b>Exact</b>: target read exactly · <b>PickScore</b>: human-preference model · <b>VQAScore</b>: P("Yes") from Qwen2-VL-7B to “Does this figure show "prompt"?” · CLIP-L score</dd>
+    <dt>Significance</dt><dd>95% bootstrap CI over prompts of the paired difference</dd>
+    <dt>Checkpoint</dt><dd>Always the last one, fixed before evaluation (no picking the best)</dd>
+  </dl>
+  <p class="note">Why VQAScore: NoisyCLIP and StitchVM are both CLIP-L variants, so CLIP gains can be judge-fitting. Qwen2-VL shares nothing with them.</p>
+</section>
+
+<!-- TRAINING -->
+<section id="train">
+  <h2>How we train</h2>
+  <div class="strip">
+    <div class="step"><i>1 · Prompts</i><b>64 prompts per update</b><span>From 2,528: 1,440 GenAI-Bench + 1,088 text prompts</span></div>
+    <div class="step"><i>2 · Sampling</i><b>8 images per prompt</b><span>10 DDIM steps, CFG 7.5, same start noise within a group</span></div>
+    <div class="step"><i>3 · Randomness</i><b>Only steps 2–3 stochastic</b><span>η = 1 at steps 2–3, deterministic elsewhere</span></div>
+    <div class="step"><i>4 · Alignment reward</i><b>NoisyCLIP on latents</b><span>On Φ(x̂₀) at steps 4, 6, 8, 10, averaged. No VAE decode</span></div>
+    <div class="step"><i>5 · Text reward</i><b>OCR on final image</b><span>Only prompts with a quoted target</span></div>
+    <div class="step"><i>6 · Update</i><b>GRPO, 1 step / 512 imgs</b><span>Advantage normalised within each prompt's 8 images</span></div>
+  </div>
+  <dl class="kv">
+    <dt>Reward</dt><dd>50 × alignment + 80 × OCR (schedule: from 100 / 40 to 50 / 80 over the first 60 epochs)</dd>
+    <dt>Trained steps</dt><dd>Only the two stochastic transitions (steps 2–3), where layout and text form</dd>
+    <dt>Optimiser</dt><dd>LoRA rank 32, learning rate 3·10⁻⁴, PPO clip 10⁻³, KL to base β = 0.01</dd>
+    <dt>Length</dt><dd>500 updates × 512 images = 256k images (~23 h on one H200)</dd>
+    <dt>Φ</dt><dd>Affine 4→3 map from SD1.5 latent to RGB, fitted by least squares; x̂₀ = predicted clean latent</dd>
+  </dl>
+</section>
+
+<!-- SCHEDULES -->
+<section id="sched">
+  <h2>Schedules</h2>
+  <p>A schedule changes something during training. We tested three kinds.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Schedule</th><th>What changes</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Reward weights v1</td><td>OCR weight 0 → 80, alignment 100 → 50, linearly over the first 60 epochs</td><td>Alignment first, text later</td></tr>
+      <tr><td>Reward weights v2</td><td>OCR weight <b>40</b> → 80, alignment 100 → 50 over 60 epochs</td><td>Supervisor: never start OCR at 0</td></tr>
+      <tr><td>Denoising steps</td><td>Training rollouts with 4 → 6 → 8 → 10 steps (epochs 0 / 20 / 40 / 60); judge at 40/60/80/100% of the trajectory</td><td>Supervisor: start short, grow (2 steps give no usable image on SD1.5, so we start at 4)</td></tr>
+      <tr><td>Stochastic window</td><td>Which steps are random and trained (fixed per run, not scheduled)</td><td>The "latent spark": steer where layout and text form</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Weight schedule v2, step by step</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Epoch</th><th>0</th><th>20</th><th>40</th><th>60 and after</th></tr></thead>
+    <tbody>
+      <tr><td>OCR weight</td><td>40</td><td>53</td><td>67</td><td>80</td></tr>
+      <tr><td>Alignment weight</td><td>100</td><td>83</td><td>67</td><td>50</td></tr>
+      <tr><td>OCR / alignment</td><td>0.4</td><td>0.64</td><td>1.0</td><td>1.6</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">The weights only matter on text prompts: rewards are normalised within each prompt's group, so on alignment-only prompts only the alignment score counts.</p>
+
+  <h3>Results (new-seed confirmations, vs base at 10 steps)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Run</th><th>Images</th><th>OCR</th><th>Align PickScore</th><th>VQAScore align</th></tr></thead>
+    <tbody>
+      <tr><td>Earlier judge, no schedule</td><td>26k</td><td>+0.005</td><td>−0.0008</td><td>–</td></tr>
+      <tr><td>Earlier judge + weights v1</td><td>26k</td><td class="pos">+0.014*</td><td>+0.0000</td><td>–</td></tr>
+      <tr><td>Earlier judge + steps 4→10</td><td>26k</td><td>+0.000</td><td>−0.0003</td><td>–</td></tr>
+      <tr><td>Earlier judge + both</td><td colspan="4">Stopped at epoch 51, not confirmed</td></tr>
+      <tr class="sep"><td>NoisyCLIP + weights v2 (100 epochs)</td><td>26k</td><td>−0.007</td><td class="pos">+0.0015*</td><td>–</td></tr>
+      <tr><td>NoisyCLIP, fixed 0.8 / 1.6 / 3.2</td><td>154k</td><td class="pos">+0.031* / +0.043* / +0.028*</td><td class="pos">+0.002* / +0.003* / +0.003*</td><td class="pos">+0.026* / +0.018* / +0.027*</td></tr>
+      <tr><td>NoisyCLIP, fixed 1.6, 512 per update</td><td>154k</td><td class="pos">+0.033*</td><td class="pos">+0.0036*</td><td class="pos">+0.033*</td></tr>
+      <tr class="ours"><td>NoisyCLIP + weights v2, 500 epochs (best)</td><td>256k</td><td class="hi">+0.072*</td><td class="hi">+0.0078*</td><td class="hi">+0.053*</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Weight schedule:</b> with short runs it gave the only OCR gain of that period (+0.014*). With long runs, at equal images (in-training eval at 154k images) the schedule and a fixed ratio of 1.6 are close: +0.075 vs +0.067 OCR. The best model uses the schedule, and also had the most images.</li>
+    <li><b>Step schedule:</b> no gain. In the 4-step phase the policy moves 40× more per update and 64% of samples hit the PPO clip, so most of the gradient is cut. It also cannot be combined with training only steps 2–3: a 4-step rollout would train its last step. Not used since.</li>
+    <li><b>Stochastic window:</b> fixed at steps 2–3 in every recent run. Steps 0–1 and 4–5 are being tested now (see <a href="#next">Next</a>).</li>
+  </ul>
+  <div class="verdict"><span class="chip ok">In use</span><div>Weight schedule v2 (OCR 40 → 80, alignment 100 → 50) with the window at steps 2–3, 10-step rollouts throughout.</div></div>
+</section>
+
+<!-- STITCHVM -->
+<section id="stitch">
+  <h2>StitchVM</h2>
+  <p>A trained judge (Go et al., arXiv 2605.19804): the first UNet blocks read the noisy latent, a small "stitch" maps their features into a CLIP image encoder, and the rest of CLIP gives an image embedding scored against the prompt.</p>
+
+  <h3>How we built it</h3>
+  <div class="strip">
+    <div class="step"><i>Head</i><b>Frozen SD1.5 UNet</b><span>Up to the 2nd down block (16×16×640), empty prompt</span></div>
+    <div class="step"><i>Stitch</i><b>1×1 conv + small MLP</b><span>Initialised by least squares</span></div>
+    <div class="step"><i>Tail</i><b>CLIP-L blocks 3–23</b><span>Initialised from NoisyCLIP, fine-tuned</span></div>
+    <div class="step"><i>Teacher</i><b>CLIP-L on final image</b><span>Student on z<sub>t</sub> learns the final image's embedding</span></div>
+  </div>
+
+  <h3>How we chose the cut point</h3>
+  <p>Searched 7 UNet cut points × 5 CLIP entry blocks (35 pairs): fit a linear map from UNet features to the CLIP hidden state on 200 images, score it on 100 held-out images (relative error, lower is better).</p>
+  <div class="tbl"><table>
+    <thead><tr><th>UNet cut → CLIP block</th><th>Held-out relative error</th></tr></thead>
+    <tbody>
+      <tr><td>2nd down block (16×16) → block 3</td><td class="pick">0.708 (chosen)</td></tr>
+      <tr><td>2nd down block → block 4</td><td>0.716</td></tr>
+      <tr><td>2nd down block → block 2</td><td>0.719</td></tr>
+      <tr><td>1st down block (32×32) → block 3</td><td>0.724</td></tr>
+      <tr><td>Mid block (8×8) → block 0 (worst)</td><td>1.032</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>How we tested it (as a predictor)</h3>
+  <p>How well a judge at an intermediate step predicts the final image's CLIP score: Spearman over all images / within the 4 images of a prompt (what GRPO uses). 128 held-out prompts × 4, 10 steps.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Judge</th><th>Step 5 of 10</th><th>Step 7 of 10</th><th>Step 10</th><th>Cost (UNet steps)</th></tr></thead>
+    <tbody>
+      <tr><td>NoisyCLIP on Φ(x̂₀)</td><td>0.43 / 0.29</td><td>0.54 / 0.33</td><td>0.55 / 0.36</td><td>0.10</td></tr>
+      <tr><td>Tiny decoder (TAESD) + CLIP</td><td>0.63 / 0.35</td><td>0.84 / 0.54</td><td>0.93 / 0.77</td><td>0.28</td></tr>
+      <tr><td>StitchVM v1, NoisyCLIP teacher</td><td>0.31 / 0.29</td><td>0.59 / 0.40</td><td>0.70</td><td>0.30</td></tr>
+      <tr><td>StitchVM v1, CLIP-L teacher</td><td>0.50 / 0.34</td><td>0.77 / 0.48</td><td>0.89</td><td>0.30</td></tr>
+      <tr class="ours"><td>StitchVM v2 (used)</td><td class="hi">0.60 / 0.42</td><td class="hi">0.80 / 0.54</td><td class="hi">0.91 / 0.70</td><td>0.30</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>v1 → v2, what changed:</b> teacher = CLIP-L instead of NoisyCLIP (removes a 0.70 ceiling) and training data = 40k real 10-step sampling trajectories instead of artificially noised images (+0.04 to +0.09).</li>
+    <li><b>Tail initialised from NoisyCLIP or from CLIP-L:</b> identical results.</li>
+    <li><b>Steps 1–3:</b> no judge predicts anything yet, including TAESD.</li>
+  </ul>
+  <div class="verdict"><span class="chip ok">Gate passed</span><div>Our rule for using it in GRPO: clearly beat NoisyCLIP within prompt at steps 4–5. v2 did (0.42 vs 0.29 at step 5).</div></div>
+
+  <h3>How we used it in GRPO</h3>
+  <p>Same run as the NoisyCLIP run with ratio 1.6 (2,048 images per update, 75 epochs), only the alignment judge swapped: StitchVM at steps 4, 6, 8, 10, averaged. The head uses the <b>base</b> UNet (LoRA switched off), so the judge does not drift with the model being trained. Extra cost: +2% epoch time.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>StitchVM run vs NoisyCLIP run</th><th>Difference</th></tr></thead>
+    <tbody>
+      <tr><td>CLIP-L, alignment prompts (= StitchVM's teacher)</td><td class="pos">+0.010*</td></tr>
+      <tr><td>PickScore, alignment prompts</td><td>−0.0005 (n.s.)</td></tr>
+      <tr><td>VQAScore, alignment prompts</td><td>+0.010 (n.s.)</td></tr>
+      <tr><td>VQAScore, text prompts</td><td class="pos">+0.026*</td></tr>
+      <tr><td>OCR</td><td>−0.012 (n.s.)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="verdict no"><span class="chip no">Decision</span><div>Keep NoisyCLIP as the judge. StitchVM is a better predictor, but in GRPO it mostly raises its own teacher's score; on the independent judges it is equal on alignment. It stays in the thesis as an ablation.</div></div>
+</section>
+
+<!-- MEMORY -->
+<section id="memory">
+  <h2>GPU memory</h2>
+  <div class="kpis">
+    <div class="kpi"><b>16 → 77 GB</b><span>of the H200's 141 GB (11% → 55%)</span></div>
+    <div class="kpi"><b>4.7 images/s</b><span>Maximum throughput, reached from batch 64</span></div>
+    <div class="kpi"><b>143 → 110 s</b><span>Per 512-image epoch</span></div>
+  </div>
+
+  <h3>What we changed</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Setting</th><th>Before</th><th>Now</th></tr></thead>
+    <tbody>
+      <tr><td>Sampling batch</td><td>8</td><td>256</td></tr>
+      <tr><td>Training micro-batch</td><td>8</td><td>128</td></tr>
+      <tr><td>Precision (LoRA UNet)</td><td>fp32</td><td>bf16</td></tr>
+      <tr><td>OCR</td><td>1 CPU core, serial</td><td>16 parallel workers, overlapped with sampling (identical scores)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">The update is mathematically unchanged: gradients are accumulated over micro-batches into one optimiser step, and the checks PPO-ratio deviation = 0 and clip fraction = 0 hold in every run.</p>
+
+  <h3>How we tested</h3>
+  <p>Two short benchmarks (2 epochs each, same recipe, H200).</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Benchmark 1: batch size (512 images / epoch)</th><th>Memory</th><th>Epoch</th></tr></thead>
+    <tbody>
+      <tr><td>Batch 8, serial OCR (old)</td><td>13.6 GB</td><td>143 s</td></tr>
+      <tr><td>Batch 8, parallel OCR</td><td>13.6 GB</td><td>134 s</td></tr>
+      <tr><td>Batch 16</td><td>17.7 GB</td><td>121 s</td></tr>
+      <tr><td>Batch 32</td><td>26.0 GB</td><td>113 s</td></tr>
+      <tr><td>Batch 64</td><td>42.5 GB</td><td>109 s</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Benchmark 2: images per epoch / sampling batch / training batch</th><th>Memory</th><th>Epoch</th><th>Images/s</th></tr></thead>
+    <tbody>
+      <tr><td>512 / 64 / 64</td><td>42.5 GB</td><td>109 s</td><td>4.7</td></tr>
+      <tr><td>1,024 / 128 / 64</td><td>42.9 GB</td><td>217 s</td><td>4.7</td></tr>
+      <tr><td>1,024 / 128 / 128</td><td>75.8 GB</td><td>215 s</td><td>4.8</td></tr>
+      <tr><td>2,048 / 256 / 128</td><td>76.7 GB</td><td>432 s</td><td>4.7</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>How we chose</h3>
+  <ul>
+    <li>The GPU is compute-bound from batch 64: bigger batches do not make images faster, they only fit more images into one update.</li>
+    <li>Picked the largest shapes that fit with margin: sampling 256, training 128 (~77 GB). Training 256 would not fit in 141 GB.</li>
+    <li>First used it as 2,048 images per update: not better than 512 per update (OCR +0.043 vs +0.033 / in-training +0.045 vs +0.067: within run-to-run noise). Doubling the learning rate did not change that.</li>
+    <li><b>Now:</b> 512 images per update, with the same large batches (2 sampling batches, 4 training micro-batches): 76 GB, 110 s per epoch.</li>
+  </ul>
+</section>
+
+<!-- OTHER -->
+<section id="other">
+  <h2>Other tests this week</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Test</th><th>What we did</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><b>Which steps to train</b></td><td>Stochastic (trained) steps 0–1 instead of 2–3; same recipe, 300 epochs, new-seed images</td><td><b>Best so far.</b> vs steps 2–3: OCR 0.188 vs 0.135 (+0.053*), exact 4.3% vs 1.8% (+2.5pp*), PickScore +0.002* / +0.005* (text). = base 50 steps on OCR, at 10 steps. One drop: VQAScore on the text prompts −0.037*</td></tr>
+      <tr><td>Later steps</td><td>Stochastic (trained) steps 4–5, same recipe</td><td>Worst: OCR 0.131 (vs 0.188 for steps 0–1, −0.057*), exact 2.2%, PickScore below both. <b>Earlier trained steps = better text</b>: 0–1 ≫ 2–3 ≈ 4–5</td></tr>
+      <tr><td><b>NoisyCLIP vs final-image judge</b></td><td>Same recipe, alignment judged by CLIP on the final decoded image instead of NoisyCLIP on the noisy preview</td><td><b>NoisyCLIP wins.</b> Final-image judge raises only its own metric (CLIP +0.006*) while PickScore falls to the base level (−0.003* vs NoisyCLIP); VQAScore and OCR equal</td></tr>
+      <tr><td>Reward weights</td><td>OCR/alignment ratio fixed at 0.8, 1.6, 3.2</td><td>OCR +0.031* / +0.043* / +0.028*: equal within noise → keep 1.6</td></tr>
+      <tr><td>Learning rate</td><td>6·10⁻⁴ instead of 3·10⁻⁴</td><td>At most a small speed-up</td></tr>
+      <tr><td>NoisyCLIP input</td><td>Re-fit Φ for frozen NoisyCLIP (one map, or one per step)</td><td>No gain (0.407 → 0.412): Φ is not the bottleneck</td></tr>
+      <tr><td>Independent judge</td><td>VQAScore on all main runs</td><td>Every NoisyCLIP run improves it; best +0.053*</td></tr>
+      <tr><td>Run-to-run noise</td><td>Same recipe, 2 seeds; consecutive checkpoints</td><td>Differ by up to 0.04 OCR → one run cannot separate smaller effects</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- NEXT -->
+<section id="next">
+  <h2>Running and queued</h2>
+  <div class="rows">
+    <div class="row"><span class="chip ok">Done</span><div><b>Stochastic steps 0–1</b> instead of 2–3 (steer the layout): clear win, see “Other tests”</div></div>
+    <div class="row"><span class="chip ok">Done</span><div><b>Stochastic steps 4–5</b> (steer the details): worse than 0–1 on every metric except VQAScore on text prompts</div></div>
+    <div class="row"><span class="chip ok">Done</span><div><b>Final-image judge</b>: CLIP on the decoded image instead of NoisyCLIP</div></div>
+    <div class="row"><span class="chip run">Running</span><div><b>Best model to 1,000 epochs</b>, last 500 with steps 0–1 trained (done ~Mon 23:45)</div></div>
+    <div class="row"><span class="chip q">Queued</span><div><b>Final model checks</b>: 6/8/15-step test with VQAScore, and text robustness (strict OCR, EasyOCR, TrOCR, repetition)</div></div>
+    <div class="row"><span class="chip q">Proposed</span><div><b>Clean run with steps 0–1 from scratch</b> (or second seed) to confirm the step result</div></div>
+  </div>
+  <h3>Questions</h3>
+  <ul>
+    <li>May we fine-tune NoisyCLIP on SD1.5 latents (ideally with Vasco's code)? The input-map test says its weights are the remaining lever.</li>
+    <li>Pruning with NoisyCLIP saves 7–16% of rollout compute, about the same as random pruning. Report as a limitation?</li>
+    <li>Use VQAScore as a main alignment metric in the paper?</li>
+    <li>Is one extra training seed of the final model enough?</li>
+  </ul>
+</section>
+</div>

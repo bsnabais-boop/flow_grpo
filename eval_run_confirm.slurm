@@ -7,6 +7,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --gres=gpu:1
+#SBATCH --nodelist=nsdl2
 #SBATCH --time=10:00:00
 # Phase 3 run eval: every checkpoint (seed 777, 4 imgs/prompt, vs logs/phase3_eval/base_10steps) and the final,
 # pre-chosen checkpoint with new seeds (seed 2024, 8 imgs/prompt, vs logs/phase3_confirm/base_10steps). Run on nsdl2.

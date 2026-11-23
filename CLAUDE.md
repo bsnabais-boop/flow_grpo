@@ -561,3 +561,132 @@ Auto-eval: nohup `phase3_autoeval_runs.sh`, log `logs/phase3_autoeval3.log`.
   B (OpenAI tail+teacher) 0.50/0.34, 0.77/0.48 (end 0.89); nc_x0phi 0.43/0.29, 0.54/0.33; TAESD 0.63/0.35, 0.84/0.54.
   Steps 1-4: both StitchVMs <= nc_x0phi (negative at steps 1-3: 8.6k images, forward-noised z_t at t=901 keeps signal the
   sampler's pure-noise z_T lacks). Cost 0.30 UNet steps standalone (= TAESD+CLIP). Training 7 min per model. Gate not met.
+- **Max-memory config (2026-11-19, `logs/bench_maxmem`, user: always fill the H200 even if runs differ from old ones):**
+  throughput is flat at ~4.7 imgs/s from batch 64 (GPU compute-bound), so memory buys images per optimizer step, not
+  speed. Chosen: 2048 imgs/epoch, sample batch 256, train micro-batch 128 (16 micro-batches), bf16 (`lora_autocast`),
+  16 OCR workers -> 76.7 GB, 432 s/epoch; ratio_dev/clipfrac 0. Train batch 256 would exceed 141 GB.
+- Weight study queued 2026-11-19 with that config (75 epochs x 2048 = 154k imgs = 300 x 512; ckpt every 15 epochs,
+  checkpoint-N = epoch N): 628202 train ratio 0.8 -> 628203 eval -> 628204 ratio 1.6 -> 628205 eval -> 628206 ratio 3.2
+  -> 628207 eval (`eval_run_confirm.slurm mixed_ratio_XX 75`, now pinned to nsdl2). ~10 h per pair. Same lr 3e-4 with
+  4x fewer updates: check movement (approx_kl, training OCR) early.
+- Cleanup 2026-11-19: deleted old SD3 outputs (logs/noisyclip/sd3.5-M-fast, logs/ocr/sd3.5-M, evaluation_results_full).
+  Code committed on branch `sd15-thesis` (pushed by the user; Claude cannot push: no git credentials in its shell).
+- **StitchVM v2 (2026-11-19, user: priority = NoisyCLIP + StitchVM, best results):** `stitchvm_build.py` new `traj`
+  subcommand (on-policy data: 2528 prompts = GenAI-Bench train + OCR train, x16 = 40k 10-step trajectories, z_t at every
+  step, half eta=1 everywhere / half GRPO window sampler; `logs/stitchvm/traj/*.npy`, ~20 GB), `--data traj`
+  (`--p-onpolicy 0.8`: trajectory z_t at a random step, target = that trajectory's final image), `--teacher` separate
+  from the tail init `--clip` (stitch lstsq-init in the tail's own space). Job 628208 `stitchvm_v2.slurm` (smoke test
+  first, then data -> A1 NoisyCLIP tail + OpenAI teacher fwd data, A2 same + traj data (MAIN), B2 OpenAI tail traj ->
+  `logs/phase1_noisyclip/eval10_stitchvm_v2`, paired with v1). Inserted after 628203; 628204 now waits for it.
+- **StitchVM v2 result (628208, 2026-11-19, `logs/phase1_noisyclip/eval10_stitchvm_v2`, paired with v1, 512 imgs, 10 steps
+  eta 1; Spearman / within-prompt vs OpenAI CLIP on the final image):** A2 (NoisyCLIP tail + OpenAI teacher + on-policy
+  traj data) step 4 0.35/0.33, 5 0.60/0.42, 6 0.74/0.49, 7 0.80/0.54, end 0.91/0.70 vs nc_x0phi 0.33/0.19, 0.43/0.29,
+  0.51/0.32, 0.54/0.33 and TAESD 0.43/0.18, 0.63/0.35, 0.76/0.46, 0.84/0.54. Best within-prompt ranking of all cheap
+  judges at steps 4-6 (what GRPO's group advantages use); gate met at steps 4-5, not at step 3 (steps 1-3: every judge ~0,
+  incl. TAESD - z_t carries no outcome information there). Ablations: teacher change alone (A1) = v1 B (removes the 0.70
+  cap); traj data adds +0.04..+0.09 Spearman / +0.04..+0.08 within at steps 4-6; NoisyCLIP vs OpenAI tail init (A2 vs B2)
+  identical. Offline conformal pruning (alpha 0.2, G=4): A2 18% at step 4, TAESD 17%, nc_x0phi 15%. Traj data 1 h,
+  training 25 min/model (data load from NFS 13-30 min).
+- **Weight study, ratio 0.8 (628202/628203; 2048 imgs/epoch, 75 epochs):** confirmation ckpt-75 vs base 10: OCR +0.031*,
+  exact +1.2pp (borderline), align CLIP +0.003*, PickScore +0.002*, text PickScore +0.009*. In-training eval at equal
+  images: ratio 0.8 ckpt-75 OCR +0.051* vs wsched (512/epoch) ckpt-300 +0.075*; align PickScore +0.0045 vs +0.0058.
+  Confounded (ratio 0.8 vs schedule to 1.6, and 4x fewer optimizer steps); ratio 1.6 (628204, running) isolates it.
+- **Weight study, ratio 1.6 (628204, in-training evals; confirmation 628205 running 2026-11-20 07:20):** ckpt-75 OCR +0.045*,
+  align PickScore +0.005*, neg-acc +0.026*, text PickScore +0.008* - same as ratio 0.8 (+0.051) within noise, both below the
+  512/epoch schedule run at equal images (ckpt-300 +0.075). -> the ratio (0.8-1.6) matters little; the gap most likely
+  comes from 4x fewer optimizer steps at the same lr (2048 imgs/step). Fix to test: higher lr (x2) or several optimizer
+  steps per 2048-image epoch. Ratio 3.2 (628206) kept at lr 3e-4 for a clean weight comparison.
+- **StitchVM in GRPO (2026-11-20):** MixedReward align="stitchvm" (+ set_unet(unet, null emb) from train_sd15.py; head
+  features with the policy's LoRA disabled = base UNet, verified on CPU), config `mixed_svm_ratio_16_1gpu` (= mixed_ratio_16
+  except the judge; StitchVM A2 at PRM steps 4/6/8/10) -> paired with mixed_ratio_16. Queue after 628207: 628525 train ->
+  628526 eval (mixed_ratio_svm16 75) -> 628527 lr test `mixed_ratio_16_lr6e4_1gpu` (lr 6e-4, 30 epochs) -> 628528 eval (30;
+  compare with mixed_ratio_16 checkpoint-30).
+- **Weight study closed (2026-11-20, ratio 3.2 = 628206/628207 done):** confirmations ckpt-75 vs base 10 (new seeds), OCR /
+  exact / align CLIP / align PickScore / neg-acc: ratio 0.8 +0.031* / +1.2pp / +0.003* / +0.0024* / +0.011 n.s.; ratio 1.6
+  +0.043* / +1.8pp* / +0.003* / +0.0031* / +0.011 n.s.; ratio 3.2 +0.028* / +0.9pp n.s. / +0.004* / +0.0034* / +0.015*;
+  wsched 512/epoch ckpt-500 +0.072* / +2.3pp* / +0.006* / +0.0078* / +0.022*. All three ratios within each other's CIs (no
+  monotone trend: more OCR weight did not give more OCR) -> the OCR/align ratio in 0.8-3.2 barely matters; keep 1.6. All are
+  well below the 512/epoch run -> the 2048-imgs/step recipe is the problem (4x fewer updates), tested by the lr 6e-4 run (628527).
+  628525 (StitchVM GRPO) started 2026-11-20 ~16:20.
+- **StitchVM in GRPO result (628525/628526 done 2026-11-21 02:22; confirmation ckpt-75, new seeds, vs base 10 | vs mixed_ratio_16
+  NoisyCLIP ckpt-75):** align CLIP +0.0133* | +0.0104*; align PickScore +0.0026* | -0.0005 n.s.; neg-acc -0.001 n.s. | -0.012 n.s.;
+  text CLIP +0.025* | +0.014*; text PickScore +0.0094* | +0.0021*; OCR +0.031* | -0.012 n.s.; exact +1.9pp* | +0.1pp n.s.
+  -> big rise in CLIP-L (= the StitchVM's teacher AND the eval metric) without a matching rise in the independent PickScore or
+  neg-acc: most of the CLIP gain is likely the policy fitting the CLIP-L judge (metric overlap / mild hacking), not better
+  alignment. Need a judge outside the CLIP-L family (PickScore already; e.g. HPSv2/ImageReward/VQAScore) before claiming it.
+- **lr test (628527/628528, lr 6e-4, 30 epochs = 61k imgs):** confirmation ckpt-30 vs base 10: OCR +0.043*, exact +1.7pp*, align
+  PickScore +0.0047*, CLIP +0.001 n.s. = mixed_ratio_16 (lr 3e-4) at ckpt-75 (154k imgs). In-training at equal epochs (ckpt-30):
+  OCR +0.034 vs +0.038, align PickScore +0.0077 vs +0.0033 -> doubling lr gives at most a modest speed-up; does not close the gap
+  to the 512/epoch run (+0.072). Queue empty since 06:07 2026-11-21.
+- **2026-11-21 user decision: NoisyCLIP stays the judge** (main goal: build on NoisyCLIP); StitchVM only as ablation/helper,
+  can be dropped. Queued (serial, nsdl2): 628924 `nc_judge.slurm` = smoke tests, then (1) `scripts/nc_adapter.py` -> logs/nc_adapter/v1:
+  re-fits only the latent->RGB map feeding the FROZEN NoisyCLIP (shared 4->3 affine, or one per DDIM step) so NoisyCLIP(Phi_t(x0_hat_t))
+  matches NoisyCLIP's embedding of the final decoded image; data logs/phase1_data/sd15_10steps_eta1, 20% prompts held out;
+  writes selected.json (use if within-prompt Spearman at PRM steps gains >= 0.02); MixedReward noisyclip_input="x0phit" +
+  sample.nc_phi_t. (2) `scripts/judge_eval.py`: VQAScore (Qwen2-VL-7B-Instruct, P(yes)) on regenerated confirmation images
+  (same seeds; checks CLIP matches the stored values) -> logs/phase3_judge/<run>; phase3_compare.py shows a VQAScore row.
+  -> 628925 `train_mixed_b512.slurm mixed_ratio_16_b512_1gpu` (512 imgs/optimizer step on-policy with max-memory batch shapes,
+  300 epochs, ckpt every 60; uses the adapter maps if selected) -> 628926 eval_run_confirm mixed_ratio_16_b512 300.
+- **628924 results (2026-11-21 16:30):** (1) NoisyCLIP input adapter: no gain. Held-out (1152 imgs, 288 prompts), within-prompt
+  Spearman at PRM steps 4/6/8/10 averaged over both targets: base Phi 0.407, shared re-fit 0.412, per-step 0.410 (loss flat
+  ~0.257 from the start) -> our least-squares Phi is already ~optimal for frozen NoisyCLIP; the input map is not the
+  bottleneck. Not selected: 628925 runs with x0phi (clean recipe test). (2) VQAScore (Qwen2-VL-7B, paired, confirmation images,
+  vs base 10; align set / text set): base 20 -0.006/-0.001 n.s., base 50 -0.007 n.s./-0.029* (VQAScore does not reward more
+  steps); ratio 0.8 +0.026*/+0.041*, 1.6 +0.018*/+0.029*, 3.2 +0.027*/+0.035*, lr6e4 +0.022*/+0.027*, **wsched 512/epoch
+  ckpt-500 +0.053*/+0.030* (best on alignment)**, StitchVM +0.028*/+0.055*. StitchVM vs NoisyCLIP ratio 1.6: +0.010 n.s. /
+  +0.026* -> the StitchVM gain is NOT only CLIP hacking (correcting the earlier read): it is at least as good on an
+  independent judge, better on text prompts. All GRPO runs gain on VQAScore; the 512/step recipe gives the biggest alignment gain.
+- **Queue 2026-11-21 evening (user: go, "improve the score as much as possible"; StitchVM may be dropped):** 628925 b512 train
+  -> 628926 eval -> 628944 `steps_eval.slurm` (base / wsched ckpt-500 / b512 ckpt-300 at 6/8/15 steps, confirmation setting ->
+  logs/phase3_confirm/<m>_s<N>, + VQAScore incl. b512 confirmation) -> 628945/628946 `mixed_b512_win01_1gpu` (SDE window steps
+  0-1) -> 628947/628948 `mixed_b512_win45_1gpu` (steps 4-5) -> 628949/628950 `mixed_b512_orm_1gpu` (CLIP-L on the final image
+  instead of NoisyCLIP). Evals via `eval_run_confirm_vqa.slurm <run> 300` (eval_run_confirm + VQAScore). ~10 h per pair,
+  all done ~2026-11-23 evening. Reference for all: mixed_ratio_16_b512 (window 2-3, NoisyCLIP).
+- **b512 result (628925/628926 done 2026-11-22 01:50; 512 imgs/step, max-memory shapes, NoisyCLIP, ratio 1.6, 300 ep):**
+  confirmation ckpt-300 vs base 10: OCR +0.033* (exact +0.5pp n.s.), align CLIP +0.0044*, PickScore +0.0036*, neg-acc +0.018*,
+  text PickScore +0.0067* -> NOT better than 2048/step (ratio16 ckpt-75 +0.043) and below wsched ckpt-500 (+0.072). But its
+  in-training evals (seed 777) were +0.022/+0.052/+0.077/+0.052/+0.067 at ckpt-60..300 = wsched at equal images (ckpt-300
+  +0.075). In-training vs confirmation disagree by ~0.03, checkpoint-to-checkpoint swings ~0.025, seed-to-seed ~0.04 (ocr_long
+  seed1 +0.085 vs seed2 +0.047) -> single-run config comparisons cannot resolve OCR differences < ~0.04. The wsched confirmation
+  was at 500 epochs (256k imgs) vs 300 here: more training remains the most reliable lever (cont run: +0.127 at 1000 ep).
+  For the ablations: compare averages over the last checkpoints (in-training) + confirmation + VQAScore, not one number.
+- **Step reduction (628944 done 2026-11-22 03:39; confirmation setting, logs/phase3_confirm/<m>_s<N> + logs/phase3_judge):**
+  base OCR 6/8/10/15/20/50 steps = 0.074/0.092/0.103/0.128/0.151/0.181; align PickScore 0.797/0.810/0.816/0.820/0.823/0.826.
+  **wsched ckpt-500 (NoisyCLIP):** 8 steps OCR 0.157 (> base 20), exact 3.7% (= base 50), align PickScore 0.818, VQAScore +0.047*;
+  **15 steps OCR 0.185 (>= base 50 0.181), exact 4.3%, align PickScore 0.8285 (> base 50 0.826), text PickScore 0.790 (= base 50),
+  VQAScore +0.053*** -> 15 steps >= base 50 on every metric (3.3x fewer steps); 8 steps >= base 20 on OCR. 6 steps ~ base 10.
+  b512 ckpt-300: 8 steps OCR 0.124, 15 steps 0.181 (= base 50), align PickScore 0.824. VQAScore does not improve with base steps
+  (base 50 = base 10) but every GRPO model gains +0.02..+0.05 at every step count.
+- 2026-11-22: queued after 628950: 629010 `train_mixed_cont.slurm mixed_wsched_cont_1gpu` (wsched ckpt-500 + 500 epochs, ratio 1.6,
+  b512 shapes, window 2-3 - change config.sample.sde_window_range before it starts if a window ablation wins) -> eval_run_confirm_vqa
+  mixed_wsched_cont 500 (checkpoint-N = total epoch 500+N). ETA ~Tue 2026-11-24 midday.
+- 2026-11-22: paper updated (backup in session scratchpad): abstract + contributions + Evaluation (VQAScore) + new subsection
+  sec:res_mixed with tab:mixed (step reduction 6-15 vs base 6-50, VQAScore) and an Ablations paragraph (weights, update size,
+  StitchVM, input map) + limitations + conclusion; bib: lin2024vqascore, wang2024qwen2vl, go2026stitchvm (VERIFY). paper_overleaf.zip
+  rebuilt. NOTE: page count not checked (no LaTeX here). Correct claims: ours 15 = base 50 within noise on OCR/exact/PickScore,
+  better on CLIP/VQAScore; ours 8 = base 20 on OCR/exact (not "above"), below on PickScore.
+  Supervisor report (18-22 Nov): https://claude.ai/artifact/GVJCGnFRpqxFzA7cwQukvq from scripts/report/meeting1124/index.html
+  (hand-written; republish same path when ablations / continuation arrive).
+- **Window ablation, steps 0-1 (628945/628946 done 2026-11-22 13:04; b512 recipe, 300 ep; confirmation ckpt-300, new seeds):**
+  vs window 2-3 (mixed_ratio_16_b512 ckpt-300, paired): OCR 0.188 vs 0.135 (+0.053 [+0.029,+0.076]*), exact 4.3% vs 1.8%
+  (+2.5pp*), align CLIP +0.0025*, align PickScore +0.0021*, text PickScore +0.0054*, neg-acc n.s., VQAScore align +0.006 n.s.,
+  **VQAScore text set -0.037*** (win01 text-set VQA 0.513 vs base 0.526 n.s.: readable words, but the VLM judges the whole
+  text prompt slightly worse - check images). vs base 10: OCR +0.086*, exact +3.0pp*, align PickScore +0.0057*; vs base 50:
+  OCR +0.007 n.s. (= base 50 at 10 steps, after 300 epochs), PickScore -0.005*. In-training OCR ckpt-120..300 +0.090/+0.076/
+  +0.109/+0.099 vs window 2-3 +0.052/+0.077/+0.052/+0.067; training-image OCR last 50 ep 0.392 vs 0.300. -> training the
+  first two transitions (t=901,801 = the "latent spark" layout steps) is the best window so far. Continuation config
+  `mixed_wsched_cont_1gpu` switched to sde_window_range (0,2) (revisit after window 4-5, 628948).
+- **Window ablation, steps 4-5 (628947/628948 done 2026-11-22 22:30):** confirmation ckpt-300 vs window 0-1: OCR 0.131 vs 0.188
+  (-0.057*), exact 2.2% vs 4.3% (-2.0pp*), align PickScore -0.0042*, text PickScore -0.0081*, align VQAScore -0.019*, text-set
+  VQAScore +0.036* (0.549 = window 2-3's 0.550; the text-set VQA drop is specific to window 0-1). vs base 10: OCR +0.029.
+  In-training OCR +0.000..+0.025 (training-image OCR flat ~0.22-0.24). Ranking for text: 0-1 >> 2-3 ~ 4-5 (2-3 slightly
+  better on alignment than 4-5). -> earlier trained steps = better; continuation keeps window 0-1. Open: why text-prompt
+  VQAScore drops with window 0-1 (inspect images: scene content vs text).
+- **Final-image judge (ORM) vs NoisyCLIP (628949/628950 done 2026-11-23 07:50; b512 recipe, window 2-3, 300 ep; alignment
+  = CLIP-L on the final decoded image):** confirmation ckpt-300 vs NoisyCLIP run (mixed_ratio_16_b512): align CLIP +0.0056*
+  (ORM optimises the eval metric itself), but **align PickScore -0.0033* (ORM = base level, 0.8159 vs 0.8156)**, neg-acc -0.010
+  n.s., VQAScore align -0.001 n.s. / text +0.009 n.s., text CLIP +0.0086*, text PickScore +0.001 n.s., OCR +0.007 n.s., exact
+  +0.9pp n.s. In-training align PickScore ORM +0.0025..+0.0043 vs NoisyCLIP +0.0046..+0.0076 at every ckpt. -> NoisyCLIP on
+  noisy x0_hat is as good as the final-image judge on VQAScore and better on PickScore; the final-image judge gains only on
+  its own metric (CLIP-L) = reward hacking. Wall time equal (8:54 vs 9:00): OCR still decodes the final image, so the VAE
+  saving of NoisyCLIP is small in this mixed setup. 629010 (continuation, window 0-1) started 07:47, ETA ~23:15 + eval.

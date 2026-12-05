@@ -1,8 +1,8 @@
 """Figures for paper/ (2026-11-16). Reads result files, writes PDFs to paper/figures/.
-  overview.pdf      method schematic (10-step trajectory, SDE window, noise judge, OCR on final image)
+  overview.pdf      method schematic (10-step trajectory, trained steps 0-1, process judge, OCR on final image)
   nc_steps.pdf      Spearman of each judge with the final CLIP score along the trajectory
-  grad_share.pdf    share of the policy-gradient norm per denoising transition (base model)
-  ocr_curves.pdf    (a) held-out OCR vs training epoch, two seeds; (b) OCR vs number of sampling steps
+  steps.pdf         OCR and VQAScore vs number of sampling steps, base vs ours (1,000 epochs)
+  qual_text.jpg / qual_align.jpg   image grids, same seed per column
 """
 import json, os
 import numpy as np
@@ -22,34 +22,22 @@ plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.righ
                      "legend.frameon": False})
 
 
-def boot(per_prompt, n=2000):
-    rng = np.random.default_rng(0)
-    b = per_prompt[rng.integers(0, len(per_prompt), (n, len(per_prompt)))].mean(1)
-    return np.percentile(b, [2.5, 97.5])
-
-
-def ocr_eval(run):
-    z = np.load(L("phase3_eval", run, "ocr.npz"))
-    pid = z["prompt_ids"]
-    return np.array([z["ocr"][pid == p].mean() for p in np.unique(pid)])
-
-
 # ---------------------------------------------------------------- overview
 def overview():
     fig, ax = plt.subplots(figsize=(5.5, 1.9))
     ax.set_xlim(0, 11.2); ax.set_ylim(0, 3.4); ax.axis("off"); ax.grid(False)
     xs = np.linspace(0.5, 9.5, 11)
-    ax.add_patch(FancyBboxPatch((xs[2] - 0.25, 1.55), xs[4] - xs[2] + 0.5, 0.9, boxstyle="round,pad=0.02,rounding_size=0.12",
+    ax.add_patch(FancyBboxPatch((xs[0] - 0.25, 1.55), xs[2] - xs[0] + 0.5, 0.9, boxstyle="round,pad=0.02,rounding_size=0.12",
                                 fc="#cde2fb", ec=BLUE, lw=0.8))
-    ax.text((xs[2] + xs[4]) / 2, 2.62, "SDE window (trained)", ha="center", color=BLUE, fontsize=7)
-    ax.plot([xs[0], xs[5]], [3.0, 3.0], color=MUTED, lw=0.8)
-    ax.text(xs[0], 3.1, "latent spark: layout and glyphs form", ha="left", color=MUTED, fontsize=6.5)
+    ax.text((xs[0] + xs[2]) / 2, 2.62, "stochastic, trained", ha="center", color=BLUE, fontsize=7)
+    ax.plot([xs[0], xs[4]], [3.0, 3.0], color=MUTED, lw=0.8)
+    ax.text(xs[0], 3.1, "latent spark: layout and text region form", ha="left", color=MUTED, fontsize=6.5)
     for i, x in enumerate(xs):
         ax.add_patch(plt.Circle((x, 2.0), 0.2, fc="white", ec=INK, lw=0.8, zorder=3))
         ax.text(x, 2.0, "$z_T$" if i == 0 else ("$x_0$" if i == 10 else str(i)), ha="center", va="center",
                 fontsize=6.5, zorder=4)
         if i < 10:
-            stoch = 2 <= i < 4
+            stoch = i < 2
             ax.annotate("", (xs[i + 1] - 0.21, 2.0), (x + 0.21, 2.0),
                         arrowprops=dict(arrowstyle="-|>", color=BLUE if stoch else MUTED, lw=1.4 if stoch else 0.8,
                                         ls="-" if stoch else (0, (2, 1.5))))
@@ -59,19 +47,16 @@ def overview():
         ax.annotate("", (xs[k], 1.05), (xs[k], 1.78), arrowprops=dict(arrowstyle="-|>", color=AQUA, lw=0.8))
     ax.add_patch(FancyBboxPatch((xs[4] - 0.5, 0.35), xs[10] - xs[4] + 0.8, 0.68, boxstyle="round,pad=0.02,rounding_size=0.12",
                                 fc="#d4f2e6", ec=AQUA, lw=0.8))
-    ax.text((xs[4] + xs[10]) / 2, 0.69, r"noise judge: NoisyCLIP$(\Phi(\hat x_0))$, 0.10 UNet steps", ha="center",
+    ax.text((xs[4] + xs[10]) / 2, 0.69, r"process judge: NoisyCLIP$(\Phi(\hat x_0))$, 0.10 UNet evals", ha="center",
             va="center", fontsize=6.5, color=INK)
-    # pruning
-    ax.text(xs[7] + 0.1, 2.75, "conformal\npruning", ha="left", va="center", fontsize=6.5, color=ORANGE)
-    ax.annotate("", (xs[6] + 0.12, 2.18), (xs[7], 2.7), arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=0.8))
     # final reward
     ax.add_patch(FancyBboxPatch((10.05, 1.55), 1.1, 0.9, boxstyle="round,pad=0.02,rounding_size=0.12", fc="#fde3d6",
                                 ec=ORANGE, lw=0.8))
-    ax.text(10.6, 2.0, "VAE\n+ OCR", ha="center", va="center", fontsize=6.5)
+    ax.text(10.6, 2.0, "VAE: OCR\n+ NoisyCLIP", ha="center", va="center", fontsize=6)
     ax.annotate("", (10.03, 2.0), (xs[10] + 0.21, 2.0), arrowprops=dict(arrowstyle="-|>", color=MUTED, lw=0.8))
     ax.annotate("", (10.6, 1.05), (10.6, 1.53), arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=0.8))
     ax.text(10.6, 0.69, "reward:\nalign + OCR", ha="center", va="center", fontsize=6.5)
-    ax.text(10.6, 0.12, "(final image)", ha="center", va="center", fontsize=6, color=MUTED)
+    ax.text(10.6, 0.12, "group-normalised", ha="center", va="center", fontsize=6, color=MUTED)
     fig.tight_layout(pad=0.1)
     fig.savefig(os.path.join(OUT, "overview.pdf"))
 
@@ -96,65 +81,47 @@ def nc_steps():
     fig.savefig(os.path.join(OUT, "nc_steps.pdf"))
 
 
-# ---------------------------------------------------------------- gradient share
-def grad_share():
-    g = json.load(open(L("diag_ocr_signal/v2_fix/base.json")))["gradient"]
-    share = np.array(g["per_transition_norm_share"]); cos = np.array(g["per_transition_cos_with_total"])
-    n = len(share); x = np.arange(1, n + 1)
-    fig, axs = plt.subplots(1, 2, figsize=(5.5, 1.7))
-    axs[0].bar(x, share * 100, color=[BLUE] * (n - 1) + [ORANGE], width=0.7)
-    axs[0].set_ylabel("% of gradient norm"); axs[0].set_xlabel(r"transition $t\to t-1$ (1 = first, 9 = last)")
-    axs[0].text(n, share[-1] * 100 + 2, f"{share[-1]*100:.0f}%", ha="center", fontsize=7)
-    axs[1].bar(x, cos, color=[BLUE] * (n - 1) + [ORANGE], width=0.7)
-    axs[1].set_ylabel("cosine with total"); axs[1].set_xlabel("transition"); axs[1].set_ylim(0, 1.05)
-    for ax in axs:
-        ax.set_xticks(x); ax.grid(axis="x", visible=False)
+# ---------------------------------------------------------------- quality vs sampling steps (base vs ours 1,000 ep)
+def steps_curve():
+    C, J = L("phase3_confirm"), L("phase3_judge")
+    def run(kind, n):
+        if kind == "base":
+            return f"base_{n}steps" if n in (10, 20, 50) else f"base_s{n}"
+        return "mixed_wsched_cont_checkpoint-500" if n == 10 else f"cont1000_s{n}"
+    def val(r, f, key, d):
+        return np.load(os.path.join(d, r, f + ".npz"))[key].astype(float).mean()
+    nb, no = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 50], [1, 2, 3, 4, 5, 6, 8, 10, 15]
+    panels = [("ocr", "ocr", C, "OCR (text prompts)"), ("align", "vqa", J, "VQAScore (alignment prompts)")]
+    fig, axs = plt.subplots(1, 2, figsize=(5.5, 1.9))
+    for ax, (f, key, d, title) in zip(axs, panels):
+        yb = [val(run("base", n), f, key, d) for n in nb]
+        yo = [val(run("ours", n), f, key, d) for n in no]
+        ax.plot(nb, yb, color=GRAY, marker="o", ms=2.5, label="base SD1.5")
+        ax.plot(no, yo, color=BLUE, marker="o", ms=2.5, label="ours")
+        ax.axhline(yb[-1], color=GRAY, ls="--", lw=0.8)
+        ax.text(1.05, yb[-1], "base, 50 steps", va="bottom", fontsize=6, color=MUTED)
+        ax.set_xscale("log"); ax.set_xticks([1, 2, 4, 6, 10, 20, 50]); ax.set_xticklabels(["1", "2", "4", "6", "10", "20", "50"])
+        ax.minorticks_off(); ax.set_xlabel("sampling steps at inference"); ax.set_title(title, fontsize=8, color=INK)
+    axs[0].legend(fontsize=6.5, loc="upper left", bbox_to_anchor=(0.0, 0.9))
     fig.tight_layout(pad=0.2)
-    fig.savefig(os.path.join(OUT, "grad_share.pdf"))
+    fig.savefig(os.path.join(OUT, "steps.pdf"))
 
 
-# ---------------------------------------------------------------- OCR curves
-def ocr_curves():
-    fig, axs = plt.subplots(1, 2, figsize=(5.5, 2.0), gridspec_kw={"width_ratios": [1.35, 1]})
-    ax = axs[0]
-    base = ocr_eval("base_10steps")
-    ref = {s: ocr_eval(f"base_{s}steps").mean() for s in (10, 20, 50)}
-    for s, ls, dy in [(10, ":", 0), (20, "--", 0.005), (50, "-.", -0.005)]:
-        ax.axhline(ref[s], color=GRAY, ls=ls, lw=0.9)
-        ax.text(508, ref[s] + dy, f"base {s}", va="center", fontsize=6.5, color=MUTED)
-    for run, lab, c in [("ocr_long_win23", "seed 1", BLUE), ("ocr_long_win23_seed2", "seed 2", ORANGE)]:
-        ep, m, lo, hi = [0], [base.mean()], [base.mean()], [base.mean()]
-        for e in range(50, 501, 50):
-            p = ocr_eval(f"{run}_checkpoint-{e}")
-            ci = boot(p - base)
-            ep.append(e); m.append(p.mean()); lo.append(base.mean() + ci[0]); hi.append(base.mean() + ci[1])
-        ax.fill_between(ep, lo, hi, color=c, alpha=0.15, lw=0)
-        ax.plot(ep, m, color=c, marker="o", ms=2.5, label=lab)
-    ax.set_xlabel("training epoch (512 images each)"); ax.set_ylabel("held-out OCR (10 steps)")
-    ax.set_xlim(0, 560); ax.legend(loc="upper left", fontsize=7)
-    ax.set_title("(a) during training", fontsize=8, color=INK)
-    # (b) steps
-    ax = axs[1]
-    d = L("ocr_robustness/v1")
-    def mean_ci(name, key="strict"):
-        return np.load(os.path.join(d, name + ".npz"))[key].mean()
-    sb = [10, 15, 20, 50]; so = [10, 15, 20]
-    for key, ls, lab in [("paddle", "-", "reward"), ("strict", "--", "strict")]:
-        ax.plot(sb, [mean_ci(f"base_{s}", key) for s in sb], color=GRAY, ls=ls, marker="o", ms=2.5,
-                label="base" if key == "paddle" else None)
-        yo = [mean_ci(f"long500_{s}", key) for s in so]
-        ax.plot(so, yo, color=BLUE, ls=ls, marker="o", ms=2.5, label="ours (seed 1)" if key == "paddle" else None)
-        ax.text(22, yo[-1], lab, va="center", fontsize=6.5, color=MUTED)
-    ax.set_xscale("log"); ax.set_xticks(sb); ax.set_xticklabels([str(s) for s in sb]); ax.minorticks_off()
-    ax.set_xlabel("sampling steps"); ax.set_ylabel("OCR")
-    ax.legend(fontsize=6.5, loc="lower right")
-    ax.set_title("(b) at inference", fontsize=8, color=INK)
-    fig.tight_layout(pad=0.2)
-    fig.savefig(os.path.join(OUT, "ocr_curves.pdf"))
+# ---------------------------------------------------------------- qualitative grid (same seeds per column)
+def qualitative():
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "report")); sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import build_meeting1124_imgs as B
+    B.OUT = OUT
+    prompts = B.column_prompts()
+    rows = [("Base, 10 steps", "base_10steps"), ("Base, 50 steps", "base_50steps"),
+            ("Ours, 4 steps", "cont1000_s4"), ("Ours, 10 steps", "mixed_wsched_cont_checkpoint-500")]
+    B.build("qual_text", "ocr", rows, prompts)
+    B.build("qual_align", "align", rows, prompts)
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    overview(); nc_steps(); grad_share(); ocr_curves()
-    for f in ["overview", "nc_steps", "grad_share", "ocr_curves"]:
+    overview(); nc_steps(); steps_curve(); qualitative()
+    for f in ["overview", "nc_steps", "steps"]:
         print(os.path.join(OUT, f + ".pdf"))

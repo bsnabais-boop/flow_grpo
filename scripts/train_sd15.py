@@ -169,6 +169,25 @@ def calculate_zero_std_ratio(prompts, gathered_rewards):
     
     return zero_std_ratio, prompt_std_devs.mean()
 
+def branch_advantages(prompts, rewards, branch_ids, eps=1e-4):
+    """Per-transition advantages for branching GRPO with a 2-step window. rewards (N,), branch_ids (N,): copies of one
+    prompt with the same branch id share the first trained transition. Returns (N, 2):
+    [:, 0] first transition  = (branch mean - group mean) / std of the branch means in the group
+    [:, 1] second transition = (reward - branch mean) / std of these within-branch deviations in the group."""
+    prompts = np.asarray(prompts); out = np.zeros((len(rewards), 2))
+    for p in np.unique(prompts):
+        g = np.where(prompts == p)[0]
+        r, b = rewards[g], branch_ids[g]
+        ub = np.unique(b)
+        bm = {k: r[b == k].mean() for k in ub}
+        m = np.array([bm[k] for k in b])
+        means = np.array(list(bm.values()))
+        out[g, 0] = (m - means.mean()) / (means.std() + eps) if len(ub) > 1 else 0.0
+        d = r - m
+        out[g, 1] = d / (d.std() + eps)
+    return out
+
+
 def create_generator(prompts, base_seed):
     generators = []
     for prompt in prompts:
@@ -555,7 +574,8 @@ def main(_):
                                    noisyclip_input=config.sample.get("noisyclip_input", "zt"),
                                    ocr_workers=int(config.sample.get("ocr_workers", 0)),
                                    stitchvm_dir=config.sample.get("stitchvm_dir", None),
-                                   nc_phi_t=config.sample.get("nc_phi_t", None))
+                                   nc_phi_t=config.sample.get("nc_phi_t", None),
+                                   nc_final=bool(config.sample.get("nc_final", False)))
         if config.sample.align_reward == "stitchvm":   # base-UNet head (LoRA disabled inside MixedReward)
             mixed_reward.set_unet(pipeline.unet, compute_text_embeddings([""], text_encoder, tokenizer,
                                                                          device=accelerator.device))
@@ -711,6 +731,11 @@ def main(_):
                           if mixed_reward is not None else {})}, step=global_step)
         samples = []
         prompts = []
+        # branching GRPO (config.sample.branch = b > 0, 2026-12-03): the k copies of a prompt form k/b branches of b
+        # copies; copies of one branch share the noise of the first trained transition, so they split only at the second.
+        # Advantages: transition 0 = branch mean vs group mean; transition 1 = image vs its branch mean.
+        branch = int(config.sample.get("branch", 0))
+        copy_count = defaultdict(int)
         t_epoch0 = time.time()
         ep_ratio_dev, ep_clipfrac = [], []  # |ratio-1| and clip fraction over the epoch (1 opt. step/epoch: should be ~0)
         for i in tqdm(
@@ -740,6 +765,17 @@ def main(_):
             else:
                 generator = None
             
+            branch_gens, branch_ids = None, None
+            if branch:
+                assert config.sample.same_latent and config.sample.sde_window_size == 2, "branching: shared z_T, 2-step window"
+                branch_ids = []
+                for p in prompts:
+                    branch_ids.append(copy_count[p] // branch); copy_count[p] += 1
+                branch_gens = [g for g in create_generator(
+                    prompts, base_seed=epoch * 10000 + (config.seed - 42) * 7919 + 500009)]
+                for g, b in zip(branch_gens, branch_ids):
+                    g.manual_seed(g.initial_seed() + 104729 * (b + 1))
+                branch_ids = torch.tensor(branch_ids, device=accelerator.device)
             x0_cb = mixed_reward.start(prompts, cur_steps) if mixed_reward is not None else None
             with autocast():
                 with torch.no_grad():
@@ -763,6 +799,7 @@ def main(_):
                         reward_fn=reward_fn if reward_mode == "intermediate" else None,
                         prompt_metadata=prompt_metadata,
                         x0_callback=x0_cb,
+                        branch_generators=branch_gens,
                 )
 
             if reward_mode == "mixed":
@@ -786,10 +823,20 @@ def main(_):
             log_probs = torch.stack(log_probs, dim=1)  # shape after stack (batch_size, num_steps)
             timesteps = torch.stack(timesteps).unsqueeze(0).repeat(config.sample.train_batch_size, 1)  # shape after stack (batch_size, num_steps)
 
+            if branch and epoch == 0 and i == 0 and accelerator.is_main_process:
+                # check: siblings (same prompt, same branch) share the state after the first trained transition
+                same, diff = [], []
+                for a_ in range(len(prompts)):
+                    for b_ in range(a_ + 1, len(prompts)):
+                        if prompts[a_] == prompts[b_]:
+                            d_ = (latents[a_, 1] - latents[b_, 1]).abs().max().item()
+                            (same if branch_ids[a_] == branch_ids[b_] else diff).append(d_)
+                print(f"[branch check] max |z1 diff| siblings {max(same, default=-1):.2e} (should be 0), "
+                      f"other copies min {min(diff, default=-1):.2e} (should be > 0)", flush=True)
             if reward_mode == "mixed":
                 samples.append({"prompt_ids": prompt_ids, "prompt_embeds": prompt_embeds, "timesteps": timesteps,
                                 "latents": latents[:, :-1], "next_latents": latents[:, 1:], "log_probs": log_probs,
-                                "rewards": finish})
+                                "rewards": finish, **({"branch": branch_ids} if branch else {})})
                 continue
            # Stack the step-rewards into a tensor of shape (batch_size, num_steps)
             stacked_step_rewards = torch.stack([
@@ -901,6 +948,12 @@ def main(_):
             print("=========================\n")
 
             advantages = stat_tracker.update(prompts, samples['rewards']['ori_avg'].cpu())
+            if branch:
+                advantages = branch_advantages(prompts, samples['rewards']['ori_avg'][:, 0].cpu().numpy(),
+                                               samples["branch"].cpu().numpy())
+                if accelerator.is_main_process:
+                    wandb.log({"adv_branch_t0_abs": float(np.abs(advantages[:, 0]).mean()),
+                               "adv_branch_t1_abs": float(np.abs(advantages[:, 1]).mean())}, step=global_step)
             if accelerator.is_local_main_process:
                 print("len(prompts)", len(prompts))
                 print("len unique prompts", len(set(prompts)))
@@ -934,6 +987,7 @@ def main(_):
 
         del samples["rewards"]
         del samples["prompt_ids"]
+        samples.pop("branch", None)
 
         # Get the mask for samples where all advantages are zero across the time dimension
         mask = (samples["advantages"].abs().sum(dim=1) != 0)

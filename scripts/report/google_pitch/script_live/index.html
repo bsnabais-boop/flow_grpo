@@ -1,0 +1,228 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>BRPO Speaker Script</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style id="page-css">
+/* Layout: one large-type reading column for speaking from a second screen; section = number, time, heading, lines */
+:root{--bg:#fbf8f2;--panel:#ffffff;--fg:#1b1a17;--muted:#6b6658;--line:#e6dfcf;--accent:#9a5508;--link:#3247c9;
+  --display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#16140f;--panel:#1f1c16;--fg:#ece6d8;--muted:#a69f8e;--line:#373226;--accent:#f0b25c;--link:#8c9bff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16140f;--panel:#1f1c16;--fg:#ece6d8;--muted:#a69f8e;--line:#373226;--accent:#f0b25c;--link:#8c9bff;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:19px/1.65 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:44px}
+header{display:grid;gap:12px}
+h1{font:700 clamp(30px,5vw,42px)/1.1 var(--display);margin:0}
+header p{margin:0;color:var(--muted);font-size:16px;max-width:60ch}
+a{color:var(--link)}
+ol.toc{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:15px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+ol.toc li{display:flex;justify-content:space-between;gap:12px;padding:7px 12px;border-bottom:1px solid var(--line)}
+ol.toc li:last-child{border-bottom:0}
+ol.toc span{font:500 13px var(--mono);color:var(--muted);white-space:nowrap}
+ol.toc a{text-decoration:none}
+section{display:grid;gap:14px;scroll-margin-top:16px;padding-top:22px;border-top:1px solid var(--line)}
+.meta{display:flex;justify-content:space-between;font:500 13px/1 var(--mono);letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
+h2{font:600 26px/1.25 var(--display);margin:0;text-wrap:balance}
+.cue{font:500 13px var(--mono);color:var(--muted);margin:0}
+section p{margin:0;max-width:62ch}
+@media (max-width:520px){body{font-size:17px}}
+#editbar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));display:flex;gap:6px;align-items:center;z-index:10}
+#editbar button{font:500 14px/1 var(--body);padding:10px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+#editbar button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+#editbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#editbar .msg{font:12px/1.3 var(--mono);color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px;max-width:260px}
+.wrap.editing{outline:2px dashed var(--accent);outline-offset:8px;border-radius:4px}
+.wrap.editing :focus{outline:1px solid var(--accent)}
+@media print{#editbar{display:none}}
+</style>
+<div class="wrap">
+<header>
+  <h1>BRPO: speaker script</h1>
+  <p>Read alongside the report page. Total ≈ 23 minutes. Each block matches the numbered section on screen.</p>
+  <p><a href="https://claude.ai/artifact/4g17Dqchibww82YDJhUeLx">Open the report</a></p>
+  <ol class="toc"><li><a href="#s01">01 · Goal and problem formulation</a><span>≈ 4 min</span></li><li><a href="#s02">02 · Method: GRPO on two denoising steps</a><span>≈ 1.5 min</span></li><li><a href="#s03">03 · The judge: NoisyCLIP on the predicted clean latent</a><span>≈ 2 min</span></li><li><a href="#s04">04 · Results: 10 sampling steps at or above the 50-step level</a><span>≈ 3 min</span></li><li><a href="#s05">05 · What the images look like</a><span>≈ 1 min</span></li><li><a href="#s06">06 · What drives the gain</a><span>≈ 3 min</span></li><li><a href="#s07">07 · Is the gain real?</a><span>≈ 1.5 min</span></li><li><a href="#s08">08 · Cost</a><span>≈ 45 s</span></li><li><a href="#s09">09 · Limitations</a><span>≈ 45 s</span></li><li><a href="#s10f">10 · Follow-ups from the 3 December meeting</a><span>≈ 1.5 min</span></li><li><a href="#s10">11 · Suggestions</a><span>≈ 2 min</span></li></ol>
+</header>
+
+<section id="s01">
+  <div class="meta"><span class="n">01</span><span class="t">≈ 4 min</span></div>
+  <h2>Goal and problem formulation</h2>
+  <p class="cue">On screen: section 01 of the report</p>
+  <p>“As a reminder of what I'm working on: the goal is cheaper, few-step text-to-image generation that still follows the prompt and writes legible text. There are three parts, as we'd seen before. First, steer the ‘latent spark’: put the reinforcement-learning updates on the first, noisiest denoising steps, where the layout and the shape of the letters are decided. Second, take the VAE out of the reward by scoring alignment directly on the noisy latent with NoisyCLIP. Third, get 40–50-step quality but with only 10–15 sampling steps.”</p><p>I wrote down what I believe to be the most important aspects of my setup and what I'm working with now.</p>
+    <p>“I'm using Stable Diffusion 1.5, with NoisyCLIP as the judge. NoisyCLIP was trained on SDXL, but it can still be used on SD1.5. The only thing I had to do is the small map that turns a latent into a colour preview, because that map is specific to the model. I train prompt alignment and short quoted text together: 2,528 training prompts, and 256 held-out prompts with 8 fixed seeds each for evaluation.”</p>
+    <p>“Regarding the policy, the sampler with LoRA weights is the policy. A rollout is one 10-step generation. Only two denoising steps are made random, and those are the only ones I train ( because a random Gaussian step has a closed-form log-probability). And basically, what we try to do is maximise the expected reward minus a small KL penalty that keeps the model close to SD1.5, (and estimate the gradient GRPO-style: 8 rollouts per prompt, each compared with its group's mean.)”</p>
+    <p>“Now for the reward. Each generated image gets one number, and it has two parts.”</p>
+    <p>“The first part is alignment: does the image match the prompt? I don't wait for the final image. At denoising steps 3, 5, 7 and 9 the sampler already has a guess of the finished image; I turn that guess into a small colour preview and NoisyCLIP scores how well it matches the prompt. I average those four scores, so each one counts for a quarter: the alignment reward is one quarter times the sum of the NoisyCLIP scores at steps 3, 5, 7 and 9. Because it looks at the image while it is being made, it is a process reward, and it never needs the VAE decoder.”</p>
+    <p>“The second part is text, and it only applies to prompts with a quoted word, like ‘a cake with TICKETS written in icing’. Here I do decode the final image, and an OCR model reads it: a score of 1 if it reads the exact word, partial credit if it is close, 0 if there is no usable text.”</p>
+    <p>“The total is 50 times the alignment score plus 80 times the OCR score. What matters is not the absolute number but how each image compares with the other 7 images of the same prompt: rewards are normalised inside each group of 8. So an image that spells the word right and fits the scene gets pushed up, and an image in the same group that misspells it gets pushed down. That also means only the ratio of the two weights matters, not their size.”</p>
+    <p>“The first 60 epochs are a warm-up for the reward weights. At the start the model rarely writes the word, so the OCR score is mostly noise. So alignment starts with more weight and the OCR weight ramps up from 40 to 80; after that both stay fixed at 50 and 80 for the rest of training.”</p>
+</section>
+<section id="s02">
+  <div class="meta"><span class="n">02</span><span class="t">≈ 1.5 min</span></div>
+  <h2>Method: GRPO on two denoising steps</h2>
+  <p class="cue">On screen: section 02 of the report</p>
+  <p>“Here is what one training rollout looks like. Of the 10 sampling steps, only two are random and trained; in the final recipe these are the first two, at the highest noise levels. Everything after is deterministic. All 8 images of a group start from the same noise, so any difference in their rewards is caused by the random choices at those two steps. That makes the credit assignment much cleaner.”</p>
+    <p>“NoisyCLIP looks at the predicted clean latent after steps 3, 5, 7 and 9; OCR reads the final image. The only trained weights are a LoRA on the UNet attention. Same GRPO recipe as Flow-GRPO, but the random policy step is a stochastic DDIM step of SD1.5 instead of Flow-GRPO's flow-matching SDE step.”</p>
+    <p>“The loss has the usual PPO clip, but with one update per batch it never activates, so it is simply a policy gradient with a KL penalty.”</p>
+</section>
+<section id="s03">
+  <div class="meta"><span class="n">03</span><span class="t">≈ 2 min</span></div>
+  <h2>The judge: NoisyCLIP on the predicted clean latent</h2>
+  <p class="cue">On screen: section 03 of the report</p>
+  <p>“NoisyCLIP was trained on SDXL latents, so I had to adapt it. Two things made it work on SD1.5. First, I score the sampler's predicted clean latent, (which DDIM computes for free at every step). Second, I fitted my own (4-to-3) colour map for SD1.5 latents. The figure shows what the judge actually sees: a 64-by-64 colour preview, next to the full decode for comparison.”</p>
+    <p>“I checked whether the judge can tell a good seed from a bad one early. Using the base model, 10 seeds per prompt: after denoising step k, NoisyCLIP picks the seed it likes most, and then I check whether that seed really is the best of the 10 once the image is finished, first by NoisyCLIP's own final score and then by the independent judges.”</p>
+    <p>“The blue line in the charts is NoisyCLIP against itself. After step 3 it already picks its own final favourite in about half of the prompts, four to five times chance, and after step 5 in about two thirds; by then its pick is almost always in its final top 3. So it makes up its mind early.”</p>
+    <p>“The other lines check the same pick with PickScore and VQAScore. Even at the end, its favourite is the truly best seed only in about 20 to 30 percent of prompts on PickScore, and under 20 percent on VQAScore: above chance, but far from always. So the conclusion is: it is good for training, because GRPO averages this signal over hundreds of images per update. It is not good for judging single images. And i had previously done some pruning tests and it only saved 7 to 15 percent. And the biggest limitation is the judge itself, not the timing: it only partly agrees with PickScore, VQAScore and OCR. The next step is to make it agree better, not to read it earlier.”</p>
+</section>
+<section id="s04">
+  <div class="meta"><span class="n">04</span><span class="t">≈ 3 min</span></div>
+  <h2>Results: 10 sampling steps at or above the 50-step level</h2>
+  <p class="cue">On screen: section 04 of the report</p>
+  <p>“This is the main table. The first rows are base SD1.5 at 6 to 50 sampling steps; the blue rows are my models after 1000 epochs, about half a million training images. The columns next to the name say how each model was trained: which two denoising steps, for how long, and whether the reward weights started with the warm-up or were fixed from the start.”</p>
+    <p>“We have a mode that trained steps 2–3 for 500 epochs and then steps 0–1 for 500. At 10 sampling steps it reads the target word almost twice as often as base at 50: 0.34 versus 0.18 OCR, 5.9 versus 3.7 percent exact. Even at 6 steps it is above base-50 on text. The second model trained steps 0–1 for all 1000 epochs: slightly lower OCR, 0.31, but the most exact matches, 9.7 percent. The third model is the same as the second, but with the reward-weight warm-up at the start: about the same OCR, 0.30, but only 3 percent exact and slightly lower alignment scores, so the warm-up does not help here; I come back to it in section 06. It is still well above base at 10 steps on every metric. The three bottom rows give the direct difference against base at 50 steps.”</p>
+    <p>“On alignment, PickScore at 10 steps is equal to base-50, and at 15 steps my model is above base-50 on every metric. VQAScore, which uses Qwen2-VL as an independent judge, is higher for my model at every step count. (Interestingly VQAScore does not improve for the base model with more steps, so the gain there is not just ‘looks like a 50-step image’).”</p>
+    <p>“All of these are paired comparisons on held-out prompts and fresh seeds, and none of PickScore, VQAScore or the held-out words were used in training. The note under the table spells out the two weight settings.”</p>
+    <p>“Below, the same main model at each checkpoint. The blue line uses 10 sampling steps. Text improves slowly while steps 2–3 are trained, then jumps right after the switch to steps 0–1 at epoch 500, and it passes base at 50 steps from epoch 600. Alignment gains most in the first 500 epochs and then stays flat. The orange line is the same model with 15 sampling steps: it follows the same shape, stays a little above the 10-step line at almost every checkpoint, and ends at 0.37 OCR and 7.6 percent exact. For alignment the two lines are almost on top of each other, so the extra sampling steps mostly help the text. In the image rows you can follow the same picture through training, at 10 and at 15 sampling steps: the letters get bigger and cleaner, while the scene stays the same.”</p>
+    <p>“I also pushed the number of sampling steps down to 1–5. With a single step both models give the same blur. From 3 sampling steps my model already reads better than base at 10, and from 4 sampling steps it is above base with 50 on both OCR, 0.23 against 0.18, and VQAScore.”</p>
+</section>
+<section id="s05">
+  <div class="meta"><span class="n">05</span><span class="t">≈ 1 min</span></div>
+  <h2>What the images look like</h2>
+  <p class="cue">On screen: section 05 of the report</p>
+  <p>“Same seeds in every column, so each row is a direct comparison. On text, the letters get bigger and cleaner and there are fewer stray lines of fake text; the spelling is not perfect yet. On the alignment prompts, the 10-step images keep the composition of the base model but look closer to the 50-step versions.”</p>
+</section>
+<section id="s06">
+  <div class="meta"><span class="n">06</span><span class="t">≈ 3 min</span></div>
+  <h2>What drives the gain</h2>
+  <p class="cue">On screen: section 06 of the report</p>
+  <p>“What actually matters? The biggest single lever is which denoising steps I train. Training the first two steps gives 40 percent more OCR than training steps 2–3, and the later windows barely beat base. That matches the intuition behind the project name: the layout and the text region are decided in the first, noisiest steps, so that is where the policy should act.”</p>
+    <p>“Is it the window or just more training? At equal epochs, training steps 0–1 from the start is far ahead while the other model is still on steps 2–3: plus 0.14 OCR at 500 epochs. Once the two-phase model switches to steps 0–1 it catches up on OCR, but the early-window model keeps a clear lead on exact matches. And the control answers the question: keeping steps 2–3 for the whole 1,000 epochs stays flat around 0.16 to 0.22 OCR. So it is the window, not the extra training.”</p>
+    <p>“Second, the judge, tested in two 300-epoch comparisons. In 3a, with trained steps 2–3, four judges: plain CLIP on the same preview is below NoisyCLIP, so the noise training helps; CLIP on the final image gives the same OCR but worse PickScore, at 16 times the cost; StitchVM is ahead on OCR, but only from epoch 240 in the charts, so it needs a second seed.”</p>
+    <p>“In 3b, with trained steps 0–1, I compared the two main judges. Here CLIP on the final image gets clearly more OCR, 0.29 against 0.19, but not more exact matches, and the charts show the two runs level until epoch 240, so I want a second seed. NoisyCLIP stays better on PickScore at every checkpoint. So NoisyCLIP is the better alignment judge; for text with the earliest steps it is still open.”</p>
+    <p>“In 3c I repeated that comparison at 1,000 epochs. There NoisyCLIP is better on every alignment metric: the final-image CLIP run falls back to base level on PickScore. It still has more OCR, 0.39 against 0.31, but fewer exact words, 6 against 9.7 percent, so it gets more letters right but fewer whole words. I haven't checked yet whether it repeats words.”</p>
+    <p>“3d is your suggestion from the last meeting: add NoisyCLIP on the decoded final image as a fifth alignment term. It works. It removes the drop in VQAScore on text prompts that training steps 0–1 caused, plus 0.047, and adds a little PickScore, with the same OCR. The decode is already paid for by OCR, so it is free. It is in the final recipe that is training now.”</p>
+    <p>“Third, the reward-weight warm-up. Across two seeds it gives no OCR gain, but it consistently raises VQAScore on the text prompts a little, so the scene around the word is judged better. I also ran the same comparison at 1,000 epochs with trained steps 0–1. There the warm-up gives the same OCR, but fewer exact matches, 3 against 9.7 percent, and slightly lower PickScore and text-prompt VQAScore. So the warm-up is not what makes the model good; at most it helps a little early in training.”</p>
+    <p>“Fourth, what does not matter much: the fixed weight ratio and batch size. Training longer helps a lot once the window is right.”</p>
+</section>
+<section id="s07">
+  <div class="meta"><span class="n">07</span><span class="t">≈ 1.5 min</span></div>
+  <h2>Is the gain real?</h2>
+  <p class="cue">On screen: section 07 of the report</p>
+  <p>“The obvious worry with RL on OCR is reward hacking. PaddleOCR gives credit if the word appears anywhere in what it reads, so a model could just write the word many times. I checked: repetition is under half a percent, and my model's images actually contain fewer text lines than base.”</p>
+    <p>“I also rescored the same images with strict OCR without partial credit, with TrOCR, and with EasyOCR, which shares nothing with the training reward. The ranking is the same everywhere. A second training seed reproduces the gain, with a spread of about 0.07 OCR between seeds, which is why I only trust bigger differences.”</p>
+    <p>“Another fair question: is training better than just generating more images and picking the best one? I let base generate 10 images per prompt and NoisyCLIP pick one, which is 10 times the compute. One image from my model still reads twice as well, 0.34 against 0.17 OCR, with the same alignment. Only VQAScore on the text prompts favours base's best of 10.”</p>
+    <p>“Splitting the results by prompt type: OCR improves in every group, even on the prompts where base never writes the word. But whole words only improve for single words of 5 to 7 letters; for two-word or long targets the model gets more letters right but not the full word. On alignment, every GenAI-Bench skill improves except negation.”</p>
+    <p>“And how much does training change the image? With the same seed, my model's final image differs from base's about a third as much as two base images with different seeds do. So training refines the image; it doesn't replace it.”</p>
+</section>
+<section id="s08">
+  <div class="meta"><span class="n">08</span><span class="t">≈ 45 s</span></div>
+  <h2>Cost</h2>
+  <p class="cue">On screen: section 08 of the report</p>
+  <p>“Training fits on one H200 in about a day and a half. To be precise about the judge: it removes the VAE decode for the alignment reward, but because OCR still reads the final image, the training wall-clock saving is small in this particular setup.”</p>
+    <p>“At inference my model costs exactly what base costs per step, since the LoRA is merged. On an H200, 10 sampling steps instead of 50 is 4.3 times faster and uses 4.4 times less energy; at 4 sampling steps, where my model is already above base at 50, it is about 8 times faster and 9 times less energy per image.”</p>
+</section>
+<section id="s09">
+  <div class="meta"><span class="n">09</span><span class="t">≈ 45 s</span></div>
+  <h2>Limitations</h2>
+  <p class="cue">On screen: section 09 of the report</p>
+  <p>“The main limits: the targets are short words, and exact match is still under 10 percent, so text is better but not solved; for two-word and long targets there is no exact-match gain at all. Also, the main model has two training seeds, but most ablations have only one, so small differences between them are not conclusive.”</p>
+</section>
+<section id="s10f">
+  <div class="meta"><span class="n">10</span><span class="t">≈ 1.5 min</span></div>
+  <h2>Follow-ups from the 3 December meeting</h2>
+  <p class="cue">On screen: section 10 of the report</p>
+  <p>“Quickly, the things we discussed last time. NoisyCLIP on the final image helps, as I showed in section 06, and it is in the final recipe.”</p>
+    <p>“NoisyOCR: I tested whether a cheap judge on the noisy state can predict the final OCR score, on 17,000 trajectories. NoisyCLIP itself, a probe on the UNet features and a small CNN on the predicted latent all stay around 0.1 to 0.2 correlation within a prompt, below the 0.3 I set as the bar, and they stay there even near the end of sampling. So these designs lose the letter detail; a predictor that keeps the spatial resolution is the next thing to try. For now, OCR on the final image remains the text reward.”</p>
+    <p>“Editing: without any editing training, I regenerated only the word's box in an existing image with a new word. My model writes the new word better than base at 10 and even at 50 sampling steps, and the rest of the image is preserved, but the new word is rarely complete. So the gain transfers, weakly.”</p>
+    <p>“Branching, where the 8 images of a prompt share the first step in pairs and split at the second, is running now. The final recipe, with two seeds, is queued after it.”</p>
+</section>
+<section id="s10">
+  <div class="meta"><span class="n">11</span><span class="t">≈ 2 min</span></div>
+  <h2>Suggestions</h2>
+  <p class="cue">On screen: section 11 of the report</p>
+  <p>“I have four suggestions.”</p>
+    <p>“One: try it on newer models. NoisyCLIP was built for SDXL, so it should work even better there.”</p>
+    <p>“Two: use the judge when generating, not only in training. Start a few images, check them after a few steps, and finish only the best one.”</p>
+    <p>“Three: harder tasks, like longer text, counting and positions of objects. That is where a better judge would help most.”</p>
+    <p>“Four: StitchVM, a judge built from the diffusion model itself. NoisyCLIP needs a colour preview of the image. StitchVM skips that: it takes the features the UNet already computes for the noisy image, early in the network, and plugs them into the middle of a CLIP image tower through a small trained adapter. So the judge reads the diffusion model's own representation, and it was trained to predict what CLIP would say about the finished image.”</p>
+    <p>“What I've done so far: I built it and trained it on the sampler's own trajectories. Offline, it ranks images within a prompt better than any other cheap judge from about denoising step 4. Then I ran one 300-epoch GRPO run with it instead of NoisyCLIP, with trained steps 2–3: it ended with more text, 0.17 against 0.14 OCR and 4.3 against 1.8 percent exact, with the same alignment, at about three times NoisyCLIP's cost. But it only pulled ahead in the last two checkpoints, and it is one seed.”</p>
+    <p>“So I see a few possible next steps: a second seed of that same run; running it with trained steps 0–1, my best window; combining it with NoisyCLIP, for example NoisyCLIP on the early steps and StitchVM on the later ones; or dropping it and staying with NoisyCLIP. Which of these would you find most convincing, or is there something else you would test first?”</p>
+</section>
+</div>
+<div id="editbar" hidden>
+  <span class="msg" id="edit-msg" hidden></span>
+  <button type="button" id="edit-restore" hidden>Restore unsaved edit</button>
+  <button type="button" id="edit-cancel" hidden>Cancel</button>
+  <button type="button" id="edit-toggle" class="primary">Edit</button>
+</div>
+<script id="editor">
+(function(){
+  var RESET=':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
+  var FONTS='https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap';
+  var DRAFT='brpo-script-draft';
+  var BAR='<div id="editbar" hidden>\n  <span class="msg" id="edit-msg" hidden></span>\n  <button type="button" id="edit-restore" hidden>Restore unsaved edit</button>\n  <button type="button" id="edit-cancel" hidden>Cancel</button>\n  <button type="button" id="edit-toggle" class="primary">Edit</button>\n</div>';
+  var wrap=document.querySelector('.wrap'), bar=document.getElementById('editbar');
+  var toggle=document.getElementById('edit-toggle'), cancel=document.getElementById('edit-cancel');
+  var restore=document.getElementById('edit-restore'), msg=document.getElementById('edit-msg');
+  var original=null, api=null, saving=false;
+  function say(t){msg.textContent=t||'';msg.hidden=!t;}
+  function store(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v);}catch(e){}}
+  function load(k){try{return sessionStorage.getItem(k);}catch(e){return null;}}
+  function cleanContent(){
+    var c=wrap.cloneNode(true);
+    c.classList.remove('editing'); c.removeAttribute('contenteditable'); c.removeAttribute('spellcheck');
+    c.querySelectorAll('[contenteditable]').forEach(function(n){n.removeAttribute('contenteditable');});
+    return c.outerHTML;
+  }
+  function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+  function buildPage(content){
+    var css=document.getElementById('page-css').textContent;
+    var js=document.getElementById('editor').textContent;
+    var title=document.title||'Report';
+    return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+RESET+'</style></head><body>\n'+
+      '<title>'+esc(title)+'</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'+
+      '<link rel="stylesheet" href="'+FONTS+'">\n<style id="page-css">'+css+'</style>\n\n'+
+      content+'\n'+BAR+'\n<script id="editor">'+js+'<\/script>\n</body></html>';
+  }
+  function startEdit(){
+    original=wrap.innerHTML;
+    wrap.contentEditable='true'; wrap.spellcheck=true; wrap.classList.add('editing');
+    toggle.textContent='Save'; cancel.hidden=false; restore.hidden=true;
+    say('Editing: click any text to change it. Ctrl/⌘+S saves.');
+  }
+  function stopEdit(){
+    wrap.removeAttribute('contenteditable'); wrap.removeAttribute('spellcheck'); wrap.classList.remove('editing');
+    toggle.textContent='Edit'; cancel.hidden=true;
+  }
+  function save(){
+    if(saving) return;
+    var content=cleanContent();
+    if(wrap.innerHTML===original){stopEdit();say('No changes.');return;}
+    saving=true; toggle.disabled=true; say('Saving…');
+    store(DRAFT,wrap.innerHTML);
+    api.publish(buildPage(content)).then(function(){
+      store(DRAFT,null); say('Saved. Reloading…');
+    }).catch(function(e){
+      saving=false; toggle.disabled=false;
+      var code=e&&e.code;
+      if(code==='conflict'){say('A newer version was saved meanwhile; the page reloads to it. Your edit is kept: use “Restore unsaved edit”.');}
+      else if(code==='not_writer'||code==='not_granted'||code==='not_declared'||code==='capability_disabled'||code==='consent_required'){store(DRAFT,null);stopEdit();bar.hidden=true;}
+      else if(code==='too_large'){say('Too large to save.');}
+      else{say('Could not save right now ('+(code||'error')+'). Your edit is still on the page; try Save again.');}
+    });
+  }
+  toggle.addEventListener('click',function(){ wrap.classList.contains('editing')?save():startEdit(); });
+  cancel.addEventListener('click',function(){ if(original!=null) wrap.innerHTML=original; stopEdit(); say(''); });
+  restore.addEventListener('click',function(){ var d=load(DRAFT); if(d){ wrap.innerHTML=d; startEdit(); original=null; say('Unsaved edit restored. Save to keep it.'); } });
+  document.addEventListener('keydown',function(e){ if((e.ctrlKey||e.metaKey)&&e.key==='s'&&wrap.classList.contains('editing')){e.preventDefault();save();} });
+  function init(n){
+    if(!(window.claude&&typeof window.claude.use==='function')){ if(n<20) setTimeout(function(){init(n+1);},250); return; }
+    window.claude.use('artifact').then(function(a){
+      if(!a) return;
+      api=a; bar.hidden=false;
+      if(load(DRAFT)) restore.hidden=false;
+    }).catch(function(){});
+  }
+  init(0);
+})();
+</script>
+
+</body></html>

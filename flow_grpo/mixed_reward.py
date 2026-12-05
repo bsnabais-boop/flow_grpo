@@ -28,6 +28,10 @@ and only on prompts with a text target.
 PRM query points: prm_fracs (fractions of the trajectory, e.g. 0.4, 0.6, 0.8, 1.0) are mapped to step indices for the
 current number of denoising steps (needed with a steps curriculum); prm_steps (fixed indices) is used otherwise.
 
+nc_final (2026-12-03, Google meeting: "also use alignment at the end"): with align="noisyclip", NoisyCLIP also scores the
+decoded FINAL image (decoded anyway for OCR) and that score joins the average as one more term:
+alignment = mean(NC(Phi(x0_hat)) at the PRM steps, NC(final image)). Default False = unchanged behaviour.
+
 Advantages must be normalised per prompt (config.sample.global_std = False): OCR rewards are ~10x larger than the
 alignment spread, so a global std would mute the alignment-only prompts.
 """
@@ -50,7 +54,7 @@ class MixedReward:
     def __init__(self, device, align="prm", prm_dir=None, phi_path=None, prm_steps=(3, 5, 7, 9),
                  align_weight=100.0, ocr_weight=80.0, clip_name="openai/clip-vit-large-patch14",
                  weight_schedule=None, prm_fracs=None, noisyclip_name="asiimo/noisyclip", noisyclip_input="zt",
-                 ocr_workers=0, stitchvm_dir=None, nc_phi_t=None):
+                 ocr_workers=0, stitchvm_dir=None, nc_phi_t=None, nc_final=False):
         from phase1_noisyclip import Clip, project, nc_project  # noqa: E402
         import flow_grpo.rewards
         self.device, self.align = device, align
@@ -59,6 +63,8 @@ class MixedReward:
         self.weight_schedule = weight_schedule
         self.prm_fracs = prm_fracs
         self.prm_steps = set(prm_steps)
+        self.nc_final = bool(nc_final)
+        assert not self.nc_final or align == "noisyclip", "nc_final needs align='noisyclip'"
         self.clip = Clip(clip_name, device)
         # ocr_workers > 0: PaddleOCR in a pool of CPU processes (flow_grpo/ocr_pool.py), used through submit()
         self.ocr_pool = None
@@ -156,7 +162,10 @@ class MixedReward:
         B = len(prompts)
         if self.align in ("prm", "noisyclip", "stitchvm"):
             assert len(self._scores) == len(self.prm_steps), "pipeline did not call the x0 callback"
-            align = torch.stack(self._scores, 1).mean(1)
+            terms = list(self._scores)
+            if self.nc_final:   # NoisyCLIP on the decoded final image as one more term of the average
+                terms.append((self.nclip.image(images.float()) * self._text).sum(-1))
+            align = torch.stack(terms, 1).mean(1)
         else:
             align = (self.clip.image(images.float()) * self._text).sum(-1)
         # CLIP ORM score of the final image is always logged (it is the alignment metric) - cheap

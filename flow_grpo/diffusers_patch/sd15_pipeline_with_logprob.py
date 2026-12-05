@@ -39,7 +39,11 @@ def pipeline_with_logprob(
     prompt_metadata: Optional[List[Dict]] = None,
     sde_generator: Optional[torch.Generator] = None,  # seeds the SDE-window noise (eval); None = global RNG (training)
     x0_callback: Optional[callable] = None,  # x0_callback(i, t, x0_hat, z_t) at every step (process reward model, no VAE)
+    branch_generators: Optional[List[torch.Generator]] = None,  # per-sample generators for the FIRST window step only
 ):
+    # branch_generators (2026-12-03, branching GRPO): samples that get identically seeded generators share the noise of
+    # the first SDE-window step (same z_T + same noise -> same state after it) and only split at the next window step,
+    # so the trainer can give each trained transition its own advantage.
     height = height or self.unet.config.sample_size * self.vae_scale_factor
     width = width or self.unet.config.sample_size * self.vae_scale_factor
     device = self._execution_device
@@ -92,8 +96,9 @@ def pipeline_with_logprob(
 
             if in_window:
                 prev_latents = latents
+                gen_i = branch_generators if (branch_generators is not None and i == sde_window[0]) else sde_generator
                 latents, log_prob, _, _ = ddim_step_with_logprob(
-                    self.scheduler, noise_pred, t, latents, eta=noise_level, generator=sde_generator
+                    self.scheduler, noise_pred, t, latents, eta=noise_level, generator=gen_i
                 )
                 all_latents.append(latents)
                 all_log_probs.append(log_prob)

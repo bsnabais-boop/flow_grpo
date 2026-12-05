@@ -1,0 +1,153 @@
+<title>Guião da Reunião</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: one narrow column of numbered talking points (order = order of the report), time on the left, say-this quote first, extras after */
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --fg:#1d2321; --muted:#5d6763; --line:#d9dedb; --ours:#1f6f5c; --chip:#e8eeeb; --warn:#a2611b;
+  --display:"Fraunces",Georgia,serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151a18; --panel:#1c2220; --fg:#e4e9e6; --muted:#9aa5a0; --line:#2f3835; --ours:#5cc3a6; --chip:#25302c; --warn:#e0a35c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151a18; --panel:#1c2220; --fg:#e4e9e6; --muted:#9aa5a0; --line:#2f3835; --ours:#5cc3a6; --chip:#25302c; --warn:#e0a35c; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1{font:600 clamp(26px,5vw,34px)/1.15 var(--display);margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:8px 0 0;max-width:62ch}
+.sub a{color:var(--ours)}
+ol.script{list-style:none;margin:0;padding:0;display:grid;gap:14px;counter-reset:n}
+ol.script>li{counter-increment:n;display:grid;grid-template-columns:64px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.meta{display:grid;align-content:start;gap:4px}
+.meta b{font:600 22px/1 var(--display);color:var(--ours)}
+.meta b::before{content:counter(n)}
+.meta span{font:500 12px/1.2 var(--mono);color:var(--muted)}
+.body{min-width:0;display:grid;gap:8px}
+h2{font:600 17px/1.3 var(--body);margin:0}
+blockquote{margin:0;padding-left:12px;border-left:3px solid var(--ours);max-width:65ch}
+ul{margin:0;padding-left:20px;display:grid;gap:4px;max-width:65ch}
+.do{font-size:14px;color:var(--muted)}
+.tip{background:var(--chip);border-radius:8px;padding:12px 16px;font-size:15px}
+.tip b{color:var(--warn)}
+@media (max-width:480px){ol.script>li{grid-template-columns:1fr}.meta{grid-auto-flow:column;justify-content:start;align-items:baseline;gap:10px}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Guião da reunião, 24 nov</h1>
+  <p class="sub">Cerca de 10 minutos, com os títulos e a ordem do <a href="https://claude.ai/artifact/GVJCGnFRpqxFzA7cwQukvq" target="_blank" rel="noopener">report</a>. Lê as frases em destaque ou diz por palavras tuas.</p>
+</header>
+
+<ol class="script">
+  <li><div class="meta"><b></b><span>30 s</span></div><div class="body">
+    <h2>Abertura</h2>
+    <blockquote>“Esta semana o objetivo foi fechar a pergunta principal: conseguimos usar menos sampling steps sem perder texto nem alinhamento? A resposta é sim: o modelo final com 6 sampling steps já escreve texto melhor do que o SD1.5 base com 50.”</blockquote>
+  </div></li>
+  <li><div class="meta"><b></b><span>1–2 min</span></div><div class="body">
+    <h2>Model and setup</h2>
+    <blockquote>“Antes dos resultados, um resumo rápido do setup; está tudo detalhado aqui.”</blockquote>
+    <ul>
+      <li>SD1.5 com LoRA, que é o único peso treinado.</li>
+      <li>Sampler: DDIM. Parte de ruído; em cada sampling step a UNet prevê o ruído e o sampler aproxima a imagem limpa. Guidance 7.5. Base e nosso usam exatamente o mesmo sampler.</li>
+      <li>No treino, cada imagem é gerada com 10 sampling steps. Só dois denoising steps são aleatórios, e são esses que o GRPO treina.</li>
+      <li>Recompensa: o NoisyCLIP avalia o alinhamento no x̂₀ ruidoso, sem VAE, e o PaddleOCR avalia o texto na imagem final.</li>
+      <li>Uma época são 512 imagens e um optimizer step. Avaliação com seeds novas e fixas, 1.024 imagens por conjunto, sempre emparelhada.</li>
+    </ul>
+  </div></li>
+  <li><div class="meta"><b></b><span>2 min</span></div><div class="body">
+    <h2>Main Results</h2>
+    <p class="do">Aponta para as linhas “Ours 1,000 ep (trained steps 2–3 → 0–1)”.</p>
+    <blockquote>“Com 10 sampling steps: OCR 0.340 contra 0.181 do base com 50; exact match 5.9% contra 3.7%; VQAScore +0.07. Com 6 sampling steps o texto já é melhor do que o base com 50, e com 15 sampling steps ficamos acima do base com 50 em todas as métricas.”</blockquote>
+    <ul>
+      <li>“Ours 500 ep” = o modelo principal (denoising steps 2–3). “Ours 1,000 ep” = esse modelo treinado mais 500 épocas nos denoising steps 0–1.</li>
+      <li>Gráficos: o base quase não melhora o VQAScore com mais sampling steps; os nossos modelos estão acima em todos.</li>
+    </ul>
+  </div></li>
+  <li><div class="meta"><b></b><span>1 min</span></div><div class="body">
+    <h2>Robustness of the 1,000-epoch model</h2>
+    <blockquote>“A minha dúvida era que o modelo estivesse a repetir a palavra para enganar o OCR. Não está.”</blockquote>
+    <ul>
+      <li>Só 0.1% das imagens têm a palavra repetida, e o modelo escreve menos linhas de texto do que o base (2.0 contra 2.5).</li>
+      <li>OCR estrito, TrOCR e EasyOCR confirmam todos o ganho.</li>
+    </ul>
+    <p class="do">Mostra as grelhas de imagens.</p>
+  </div></li>
+  <li><div class="meta"><b></b><span>1–2 min</span></div><div class="body">
+    <h2>Steps to train</h2>
+    <blockquote>“Testei treinar os denoising steps 0–1, 2–3 e 4–5, com a mesma receita e 300 épocas. O 0–1 ganhou claramente: OCR 0.188 contra 0.135 e 0.131. Isto confirma a ideia da latent spark.”</blockquote>
+    <ul>
+      <li>Nas imagens: treinar 4–5 só muda detalhes; treinar 0–1 muda o próprio layout, ou seja, a zona do texto e as letras.</li>
+      <li>Única descida: VQAScore nos prompts de texto com 0–1, mas só nas imagens onde a palavra não é lida.</li>
+    </ul>
+  </div></li>
+  <li><div class="meta"><b></b><span>1 min</span></div><div class="body">
+    <h2>Schedules</h2>
+    <blockquote>“Na semana passada não expliquei os schedules, por isso estão todos aqui.”</blockquote>
+    <ul>
+      <li>Pesos v2: o OCR começa em 40 e sobe até 80, o alinhamento desce de 100 para 50, ao longo das primeiras 60 épocas. Com a normalização por grupo, só o rácio conta: de 0.4 a 1.6.</li>
+      <li>Rácios fixos 0.8, 1.6 e 3.2 dão o mesmo resultado: o rácio quase não importa.</li>
+      <li>O schedule de sampling steps no treino (4 → 10) não funcionou: na fase de 4 passos o PPO corta a maior parte do gradiente.</li>
+      <li>O melhor modelo usa os pesos v2, mas também é o que tem mais imagens de treino.</li>
+    </ul>
+  </div></li>
+  <li><div class="meta"><b></b><span>2 min</span></div><div class="body">
+    <h2>StitchVM</h2>
+    <p class="do">Explica primeiro o problema, depois a ideia, depois o resultado.</p>
+    <blockquote>“O problema é sempre o mesmo: queremos saber, a meio da geração, se a imagem vai bater certo com o prompt, sem gastar tempo a descodificar com o VAE.”</blockquote>
+    <ul>
+      <li><b>Como o NoisyCLIP faz:</b> pega na estimativa da imagem limpa x̂₀, converte os 4 canais do latente em RGB com uma conta linear simples (Φ) e dá isso ao CLIP. Barato, mas é uma imagem 64×64 desfocada, e o CLIP perde informação.</li>
+      <li><b>A ideia do StitchVM:</b> a própria UNet do SD1.5 já “percebe” o latente ruidoso, porque foi treinada exatamente para isso. Então, em vez de converter para RGB, usamos o que a UNet já calculou.</li>
+      <li><b>Como se monta, em três peças:</b>
+        <ul>
+          <li><b>Cabeça:</b> os primeiros blocos da UNet (congelados) leem o latente ruidoso.</li>
+          <li><b>“Stitch” (a costura):</b> uma camada pequena que traduz as features da UNet para o formato que o CLIP espera a meio da rede.</li>
+          <li><b>Cauda:</b> o resto do CLIP, que dá o embedding da imagem; o score é a semelhança com o texto do prompt, como num CLIP normal.</li>
+        </ul>
+      </li>
+      <li><b>Como se treina:</b> professor e aluno. O professor é o CLIP a olhar para a imagem <i>final</i>; o StitchVM vê só o latente ruidoso a meio e aprende a prever o que o professor vai dizer no fim. Usámos 40 mil trajetórias reais de 10 sampling steps. Cerca de 25 minutos por modelo.</li>
+      <li><b>Onde cortar:</b> testámos 35 combinações (ponto de corte na UNet × bloco de entrada no CLIP) e escolhemos a que melhor se traduz: segundo bloco da UNet → bloco 3 do CLIP.</li>
+    </ul>
+    <blockquote>“Como preditor é melhor: depois de 5 dos 10 denoising steps ordena as imagens de um mesmo prompt com 0.42 de correlação, contra 0.29 do NoisyCLIP. Custa 0.3 de uma passagem da UNet, contra 0.1.”</blockquote>
+    <ul>
+      <li><b>No GRPO</b> (mesmo run, só trocando o juiz): sobe sobretudo o CLIP-L, que é o próprio professor dele. Nos juízes independentes (PickScore, VQAScore no alinhamento) fica igual ao NoisyCLIP.</li>
+      <li><b>Decisão:</b> o NoisyCLIP continua a ser o juiz principal; o StitchVM fica na tese como ablação.</li>
+    </ul>
+    <p class="do">Se perguntarem “porque não usar então o StitchVM?”: prever melhor não chegou para treinar melhor, e o ganho que aparece é na métrica do próprio professor, o que cheira a reward hacking.</p>
+  </div></li>
+  <li><div class="meta"><b></b><span>30 s</span></div><div class="body">
+    <h2>GPU memory</h2>
+    <ul>
+      <li>De 16 para 77 GB, e de 143 para 110 s por época. O update é matematicamente o mesmo.</li>
+      <li>A GPU já está no limite de computação a partir do batch 64: batches maiores não geram imagens mais depressa.</li>
+    </ul>
+  </div></li>
+  <li><div class="meta"><b></b><span>30 s</span></div><div class="body">
+    <h2>Progress across runs</h2>
+    <blockquote>“Aqui vê-se a evolução: mais imagens de treino e denoising steps mais cedo dão palavras cada vez mais legíveis.”</blockquote>
+    <p class="do">Mostra as imagens, da primeira à última linha.</p>
+  </div></li>
+  <li><div class="meta"><b></b><span>1 min</span></div><div class="body">
+    <h2>Conclusions so far</h2>
+    <ul>
+      <li>Menos sampling steps funciona: 6 já batem o base com 50 no texto, 15 em tudo.</li>
+      <li>Treinar os primeiros denoising steps (0–1) é o que mais ajuda.</li>
+      <li>O volume de imagens é o que mais pesa; os pesos, o learning rate e o tamanho do update pouco importam.</li>
+      <li>Limitações: o exact match ainda está abaixo de 10%, quase tudo é uma só seed, e o modelo final mistura duas mudanças (mais épocas e a janela 0–1).</li>
+    </ul>
+  </div></li>
+  <li><div class="meta"><b></b><span>1–2 min</span></div><div class="body">
+    <h2>Status and next</h2>
+    <blockquote>“Proponho um run limpo com a janela 0–1 desde o início, ou uma segunda seed: cerca de 15 a 30 horas.”</blockquote>
+    <p class="do">Depois faz as perguntas:</p>
+    <ul>
+      <li>Posso fazer fine-tune do NoisyCLIP em latentes de SD1.5?</li>
+      <li>O pruning poupa só 7–16%, quase como pruning aleatório. Reportamos isto como limitação?</li>
+      <li>Usamos o VQAScore como métrica principal de alinhamento no paper?</li>
+      <li>Uma seed extra chega, ou fazemos o run limpo?</li>
+    </ul>
+  </div></li>
+</ol>
+
+<div class="tip"><b>Se perguntarem porquê 0–1:</b> “Fiz uma ablação com a mesma receita, 300 épocas, mudando só os denoising steps treinados. Os passos 0–1, onde se decidem o layout e a forma das letras, foram claramente melhores, por isso mudei o treino longo para 0–1 nas últimas 500 épocas.”</div>
+<div class="tip"><b>Lembra-te:</b> diz sempre o tipo de step: “sampling steps” para gerar a imagem, “denoising steps 0–1” para o que é treinado, “épocas” para o progresso do treino.</div>
+</div>

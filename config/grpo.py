@@ -1423,3 +1423,166 @@ def mixed_wsched_cont_1gpu():
     # +0.002*/+0.005*) -> continue with window 0-1 (revisit if window 4-5 wins).
     config.sample.sde_window_range = (0, 2)
     return config
+
+# ---- 2026-11-24 (user: "do the 3 jobs in order") ----
+def mixed_seed2_half1_1gpu():
+    # Seed 2 of the 1,000-epoch model, first half: = mixed_long_win23_wsched_1gpu (weight schedule, trained denoising
+    # steps 2-3, 512 imgs/step on-policy) with seed 43. Launched with the max-memory batch shapes (train_mixed_cont.slurm,
+    # 500 epochs); the seed-42 original used the old small shapes (same images per optimizer step).
+    config = mixed_long_win23_wsched_1gpu()
+    config.seed = 43
+    config.save_dir = 'logs/phase3/mixed_seed2_half1'
+    return config
+
+def mixed_seed2_cont_1gpu():
+    # Seed 2, second half: = mixed_wsched_cont_1gpu (ratio 1.6, trained denoising steps 0-1, +500 epochs, fresh
+    # optimizer, KL to base) from mixed_seed2_half1 epoch 500. checkpoint-N = total epoch 500 + N.
+    config = mixed_wsched_cont_1gpu()
+    config.seed = 43
+    config.train.lora_path = 'logs/phase3/mixed_seed2_half1/checkpoints/checkpoint-500/lora'
+    config.save_dir = 'logs/phase3/mixed_seed2_cont'
+    return config
+
+def mixed_win01_cont_1gpu():
+    # Trained denoising steps 0-1 from the start: continue mixed_b512_win01 (300 epochs, window 0-1, ratio 1.6) for 700
+    # more epochs -> 1,000 epochs in total, all on window 0-1 (vs the two-phase 1,000-epoch model). Fresh optimizer,
+    # KL to base. checkpoint-N = total epoch 300 + N.
+    config = mixed_b512_win01_1gpu()
+    config.train.lora_path = 'logs/phase3/mixed_b512_win01/checkpoints/checkpoint-300/lora'
+    config.save_dir = 'logs/phase3/mixed_win01_cont'
+    return config
+
+def mixed_cont1500_1gpu():
+    # 1,000-epoch model (mixed_wsched_cont epoch 500) + 500 more epochs, same settings (window 0-1, ratio 1.6).
+    # checkpoint-N = total epoch 1000 + N.
+    config = mixed_wsched_cont_1gpu()
+    config.train.lora_path = 'logs/phase3/mixed_wsched_cont/checkpoints/checkpoint-500/lora'
+    config.save_dir = 'logs/phase3/mixed_cont1500'
+    return config
+
+# ---- 2026-11-26 (supervisor: missing windows 1-2 and 3-4; compare NoisyCLIP with plain CLIP and StitchVM) ----
+# All = mixed_ratio_16_b512_1gpu (NoisyCLIP on Phi(x0_hat) after denoising steps 3/5/7/9, ratio 1.6, 512 imgs/update,
+# max-memory shapes, 300 epochs; launcher train_mixed_b512.slurm) with ONE change each.
+def mixed_b512_win12_1gpu():
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.sde_window_range = (1, 3)   # trained denoising steps 1-2
+    config.save_dir = 'logs/phase3/mixed_b512_win12'
+    return config
+
+def mixed_b512_win34_1gpu():
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.sde_window_range = (3, 5)   # trained denoising steps 3-4
+    config.save_dir = 'logs/phase3/mixed_b512_win34'
+    return config
+
+def mixed_b512_clipphi_1gpu():
+    # Judge = plain OpenAI CLIP-L on the same input Phi(x0_hat) at the same steps: isolates NoisyCLIP's fine-tuning.
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.noisyclip_name = 'openai/clip-vit-large-patch14'
+    config.sample.noisyclip_input = 'x0phi'
+    config.sample.nc_phi_t = None
+    config.save_dir = 'logs/phase3/mixed_b512_clipphi'
+    return config
+
+def mixed_b512_svm_1gpu():
+    # Judge = StitchVM A2 on z_t at the same steps (base-UNet head). Same recipe as the other judges (the earlier
+    # StitchVM run used 2,048 imgs/update and is not directly comparable).
+    config = mixed_ratio_16_b512_1gpu()
+    config.sample.align_reward = 'stitchvm'
+    config.sample.stitchvm_dir = os.path.join(os.getcwd(), 'logs/stitchvm/A2_nctail_oaiteach_traj')
+    config.save_dir = 'logs/phase3/mixed_b512_svm'
+    return config
+
+# ---- 2026-11-28 (user: comparable runs to separate "trained window" from "more epochs") ----
+def mixed_win23_cont_1gpu():
+    # Control for the two-phase 1,000-epoch model: = mixed_wsched_cont_1gpu (from mixed_long_win23_wsched epoch 500,
+    # ratio 1.6, +500 epochs, max-memory shapes) but KEEPS trained denoising steps 2-3 instead of switching to 0-1.
+    # The two runs differ only in the second-half window. checkpoint-N = total epoch 500 + N.
+    config = mixed_wsched_cont_1gpu()
+    config.sample.sde_window_range = (2, 4)
+    config.save_dir = 'logs/phase3/mixed_win23_cont'
+    return config
+
+def mixed_win01_wsched1000_1gpu():
+    # Comparable to mixed_win01_cont (1,000 epochs, trained denoising steps 0-1 throughout, fixed 50/80) with ONE change:
+    # weight schedule v2 in the first 60 epochs (alignment 100 -> 50, OCR 40 -> 80), then fixed 50/80, like the two-phase
+    # model. From scratch, 1,000 epochs, b512 shapes (launcher train_mixed_1000.slurm), checkpoint every 100 epochs.
+    # NOTE: base weights must be 100/80 for the schedule to end at 50/80 (set_epoch scales the base weights).
+    config = mixed_b512_win01_1gpu()
+    config.sample.align_weight = 100.0
+    config.sample.ocr_weight = 80.0
+    config.sample.weight_schedule = (60, 0.5, 0.5)
+    config.num_epochs = 1000
+    config.save_dir = 'logs/phase3/mixed_win01_wsched1000'
+    return config
+
+def mixed_b512_win01_orm_1gpu():
+    # 2026-11-30 (user): outcome judge with the best window. = mixed_b512_win01_1gpu (trained steps 0-1, NoisyCLIP) but the
+    # alignment reward is OpenAI CLIP-L on the decoded FINAL image (as mixed_b512_orm_1gpu). Paired with mixed_b512_win01
+    # checkpoint-300 (one change: the judge).
+    config = mixed_b512_orm_1gpu()
+    config.sample.sde_window_range = (0, 2)
+    config.save_dir = 'logs/phase3/mixed_b512_win01_orm'
+    return config
+
+def mixed_win01_orm_cont_1gpu():
+    # 2026-12-03 (user: regular CLIP twin of the 1,000-epoch model). = mixed_win01_cont_1gpu but the alignment judge is
+    # OpenAI CLIP-L on the decoded FINAL image: continue mixed_b512_win01_orm (300 epochs, trained steps 0-1) for 700 more
+    # epochs. Fresh optimizer, KL to base. checkpoint-N = total epoch 300 + N. Paired with mixed_win01_cont (NoisyCLIP).
+    config = mixed_b512_win01_orm_1gpu()
+    config.train.lora_path = 'logs/phase3/mixed_b512_win01_orm/checkpoints/checkpoint-300/lora'
+    config.save_dir = 'logs/phase3/mixed_win01_orm_cont'
+    return config
+
+def mixed_b512_win01_ncfinal_1gpu():
+    # 2026-12-03 (Google meeting, "also use alignment at the end"): = mixed_b512_win01_1gpu (NoisyCLIP, trained steps 0-1,
+    # 300 epochs) but the alignment reward also includes NoisyCLIP on the decoded FINAL image (decoded anyway for OCR):
+    # alignment = mean of NC(Phi(x0_hat)) at steps 3/5/7/9 and NC(final image). One change vs mixed_b512_win01.
+    config = mixed_b512_win01_1gpu()
+    config.sample.nc_final = True
+    config.save_dir = 'logs/phase3/mixed_b512_win01_ncfinal'
+    return config
+
+def mixed_b512_win01_branch_1gpu():
+    # 2026-12-03 (Google meeting: per-step credit): branching GRPO. = mixed_b512_win01_1gpu (NoisyCLIP, trained steps 0-1,
+    # 300 epochs) but the 8 copies of a prompt form 4 branches of 2 that share the noise of denoising step 0 and split
+    # only at step 1. Transition 0 gets the branch-vs-group advantage, transition 1 the image-vs-sibling advantage
+    # (train_sd15.branch_advantages). One change vs mixed_b512_win01.
+    config = mixed_b512_win01_1gpu()
+    config.sample.branch = 2
+    config.save_dir = 'logs/phase3/mixed_b512_win01_branch'
+    return config
+
+# ---- 2026-12-04 (user: "do all of those"): second seeds of the single-run comparisons + final recipe ----
+def _seed2(config, name):
+    # Seed 43: different prompt order, shared z_T per group and SDE noise (sampler seed = config.seed). Everything else equal.
+    config.seed = 43
+    config.save_dir = f'logs/phase3/{name}'
+    return config
+
+def mixed_b512_win01_s2_1gpu():        # reference arm (NoisyCLIP, trained steps 0-1)
+    return _seed2(mixed_b512_win01_1gpu(), 'mixed_b512_win01_s2')
+
+def mixed_b512_win01_orm_s2_1gpu():    # CLIP-L on the final image, trained steps 0-1
+    return _seed2(mixed_b512_win01_orm_1gpu(), 'mixed_b512_win01_orm_s2')
+
+def mixed_b512_win01_ncfinal_s2_1gpu():  # + NoisyCLIP on the decoded final image
+    return _seed2(mixed_b512_win01_ncfinal_1gpu(), 'mixed_b512_win01_ncfinal_s2')
+
+def mixed_ratio_16_b512_s2_1gpu():     # reference arm of the StitchVM comparison (NoisyCLIP, trained steps 2-3)
+    return _seed2(mixed_ratio_16_b512_1gpu(), 'mixed_ratio_16_b512_s2')
+
+def mixed_b512_svm_s2_1gpu():          # StitchVM judge, trained steps 2-3
+    return _seed2(mixed_b512_svm_1gpu(), 'mixed_b512_svm_s2')
+
+def mixed_final1000_1gpu():
+    # Final recipe, 1,000 epochs from scratch in one go (launcher train_mixed_1000.slurm, checkpoint every 100):
+    # NoisyCLIP judge + NoisyCLIP on the final image (nc_final), trained denoising steps 0-1, fixed weights 50/80.
+    # Set config.sample.branch = 2 here BEFORE the job starts if the branching run (mixed_b512_win01_branch) wins.
+    config = mixed_b512_win01_ncfinal_1gpu()
+    config.num_epochs = 1000
+    config.save_dir = 'logs/phase3/mixed_final1000'
+    return config
+
+def mixed_final1000_s2_1gpu():
+    return _seed2(mixed_final1000_1gpu(), 'mixed_final1000_s2')

@@ -313,3 +313,6 @@ notebooks/
 third_party/
 *.zip
 2605.19804v1.pdf
+# reference PDFs (not ours)
+tese_final.pdf
+Thesis_Plan.pdf

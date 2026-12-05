@@ -690,3 +690,215 @@ Auto-eval: nohup `phase3_autoeval_runs.sh`, log `logs/phase3_autoeval3.log`.
   noisy x0_hat is as good as the final-image judge on VQAScore and better on PickScore; the final-image judge gains only on
   its own metric (CLIP-L) = reward hacking. Wall time equal (8:54 vs 9:00): OCR still decodes the final image, so the VAE
   saving of NoisyCLIP is small in this mixed setup. 629010 (continuation, window 0-1) started 07:47, ETA ~23:15 + eval.
+- 2026-11-23: window 0-1 VQAScore-text drop explained: only in images where the word is not read (VQA 0.48 vs 0.54); legible
+  images 0.66 for all windows. Queued 629210 `final_eval.slurm` (afterany 629011): cont ckpt-500 at 6/8/15 steps ->
+  logs/phase3_confirm/cont1000_s<N> + VQAScore, then OCR robustness -> logs/ocr_robustness/v4_cont (cont 8/10/15, win01 10, base
+  10/15/50). Report v7 (Conclusions + "Steps & judge" sections). Paper: tab:ablate + paragraphs "Where to train: the latent
+  spark" and "Process judge vs. outcome judge", abstract/contributions/limitations/conclusion (backup scratchpad
+  neurips_2026.tex.bak1123); paper_overleaf.zip rebuilt. Commit 9ab08eb on sd15-thesis (user pushes).
+- 2026-11-23: report (GVJCGnFRpqxFzA7cwQukvq) is now editable in place by the user (Edit/Save button, `artifact` capability,
+  page republishes itself). The user's browser edits are NOT in scripts/report/meeting1124/index.html: before any republish,
+  `Artifact read` the live version and build on it (merge new results into the user's text).
+- 2026-11-23: report restructured (v14): Model and setup (step glossary, 10-step trajectory diagram, every component) -> This week
+  in 5 points -> Main results -> Progress across runs -> Steps and judge -> Schedules (all) -> StitchVM -> GPU memory -> Conclusions
+  -> Next -> Appendix (collapsed). Paired image grids built by scripts/report/build_meeting1124_imgs.py (from
+  logs/phase3_confirm/<run>/grid_*.png, first 6 test prompts, seed 2024) and embedded as data URIs. Denoising steps numbered 0-9
+  in the report (NoisyCLIP after steps 3,5,7,9). Supervisor asks to always state the step type.
+- **Continuation result (629010/629011 done 2026-11-23 23:4x; wsched ckpt-500 + 500 epochs with trained denoising steps 0-1,
+  b512 shapes, ratio 1.6; confirmation ckpt-500 = total epoch 1000, new seeds, 10 sampling steps):** vs base 10: OCR 0.340 (+0.238*),
+  exact 5.9% (+4.6pp*), align CLIP +0.010*, align PickScore +0.009*, neg-acc +0.021*, text PickScore +0.027*, VQAScore align
+  +0.065* / text +0.054*. vs base 50: OCR +0.159*, exact +2.2pp*, align PickScore -0.0015 n.s., text PickScore +0.011*, VQAScore
+  above base 50. vs epoch-500 model: OCR +0.166*, exact +2.3pp*, text PickScore +0.018*, align PickScore/VQA n.s. In-training OCR
+  rises every ckpt (+0.143 -> +0.252). CAVEAT: OCR (substring credit) jumps far more than exact; grids show repeated words
+  ("SALE SALE", "KEEP...Keep...Keeping") -> wait for strict/repeat/EasyOCR in logs/ocr_robustness/v4_cont (629210) before claiming.
+- **Continuation robustness + sampling steps (629210 done 2026-11-24, logs/ocr_robustness/v4_cont, logs/phase3_confirm/cont1000_s{6,8,15}):**
+  repetition worry REFUTED: repeat 0.1% (base 0%), n_lines 2.0 vs 2.5 (fewer extra text lines). At 10 sampling steps vs base 50:
+  strict (no substring credit) 0.312 vs 0.149 (+0.163*), TrOCR exact 8.1% vs 5.1% (+3.0pp*), EasyOCR strict 0.259 vs 0.118 (+0.141*),
+  line_exact 3.9% vs 2.6% (n.s.). Window-0-1 300-ep model = base 50 on all strict metrics. Cont at 6/8/15 sampling steps: OCR
+  0.264/0.325/0.372 (base 50 0.181), exact 3.7/5.8/7.6%, align PickScore 0.812/0.820/0.829 (base 50 0.826), VQAScore align
+  0.634/0.638/0.640 (base same steps 0.540/0.556/0.561). -> 6 sampling steps beat base 50 on text, 15 beat it on everything.
+- 2026-11-24: report v17 (1,000-epoch rows, robustness table, final_text/final_align grids, 3-line charts) and paper updated (tab:mixed Ours_500/Ours_1000 rows, paragraph "Longer training on the latent spark", abstract/conclusion/limitations; reworded "at every step count"; backup scratchpad neurips_2026.tex.bak1124); paper_overleaf.zip rebuilt. Queue empty.
+- 2026-11-24 15:45 (user: "do the 3 jobs in order"), serial chain on nsdl2 (afterany), all max-memory b512 shapes, window runs
+  ratio 1.6, each eval = eval_run_confirm_vqa: (1) seed 2 of the 1,000-epoch model: 630234 `mixed_seed2_half1_1gpu` (= wsched
+  recipe, window 2-3, seed 43, 500 ep) -> 630235 eval -> 630236 `mixed_seed2_cont_1gpu` (+500 ep window 0-1) -> 630237 eval;
+  (2) window 0-1 throughout: 630238 `mixed_win01_cont_1gpu` (mixed_b512_win01 ckpt-300 + 700 ep, `train_mixed_cont700.slurm`;
+  checkpoint-N = total 300+N) -> 630239 eval (final 700); (3) 630240 `mixed_cont1500_1gpu` (1,000-ep model + 500 ep;
+  checkpoint-N = total 1000+N) -> 630241 eval. ~15 h per 500 ep, ~21 h for 700 ep, ~25 min per eval -> ~68 h after the
+  first job starts (nsdl2 was full of other users' jobs at submit time).
+- **Seed 2 of the 1,000-epoch model (630234-630237 done 2026-11-26 04:31; confirmations, new seeds, vs base 10):** half1 (500 ep,
+  window 2-3) OCR +0.059*, exact +3.7pp*, align PickScore +0.0051*, VQAScore align +0.037* / text +0.054* (seed 1: +0.072 / +2.3pp /
+  +0.0078 / +0.053 / +0.030). cont (1,000 ep) OCR 0.274 (+0.172*), exact 5.2% (+3.9pp*), align PickScore +0.0074*, text PickScore
+  +0.023*, VQAScore align +0.051* / text +0.072*; vs base 50: OCR +0.093*, exact +1.5pp n.s., align PickScore -0.0032*, text
+  PickScore +0.006*. vs seed 1 (1,000 ep): OCR -0.066*, exact -0.7pp n.s., align PickScore -0.0018 n.s. -> gain reproduces
+  (OCR still far above base 50), seed-to-seed OCR spread ~0.07 at 1,000 epochs. 630238 (window 0-1 throughout) started 04:31.
+- 2026-11-26 supervisor requests for the Monday report (Phi in practice + code, verified setup tables, clear judge/reward
+  tables, windows 1-2 and 3-4, seed-classifier notebook, explicit run names + isolated comparisons in Schedules,
+  definitions / problem formulation / references, rename "Flow GRPO" -> "BRPO", plan of experiments, StitchVM + CLIP judge
+  comparison). Queue (user OK), all after 630239: 630745 `seed_select.slurm` (scripts/seed_select.py -> logs/seed_select/base,
+  analysis scripts/seed_select_analysis.py, notebook notebooks/noisyclip_seed_classifier.ipynb; + confirmations of wsched and
+  seed2_half1 at checkpoint-300 for schedule-vs-fixed at equal epochs) -> 630746/630747 `mixed_b512_win12_1gpu` -> 630748/630749
+  `mixed_b512_win34_1gpu` -> 630750/630751 `mixed_b512_clipphi_1gpu` (plain OpenAI CLIP-L on Phi(x0_hat)) -> 630752/630753
+  `mixed_b512_svm_1gpu` (StitchVM, b512 recipe) -> 630240/630241 (1,500 epochs, moved to the end). All b512 = 300 ep, window
+  2-3 unless named, ~9.5 h per train+eval. ETA ~Sat 16:00 for the ablations, ~Sun 07:30 for 1,500 ep.
+- **Results 2026-11-27 (confirmations, new seeds, 10 sampling steps, H200):**
+  - Window 0-1 throughout, 1,000 ep (630238/630239, mixed_win01_cont ckpt-700) vs two-phase 1,000-ep model (wsched_cont ckpt-500):
+    OCR 0.308 vs 0.340 (-0.032*), **exact 9.7% vs 5.9% (+3.8pp*)**, align/text PickScore, CLIP, neg-acc, VQAScore all n.s.
+    vs base 50: exact +6.0pp*, OCR +0.127*, align PickScore = base 50 (-0.0002).
+  - Window 1-2 (630746/630747, b512 300 ep) vs window 2-3: OCR +0.049*, exact +0.9pp n.s., align PickScore +0.0033*, text PickScore
+    +0.0075*, neg-acc -0.012*, VQAScore align -0.013 n.s. / text +0.017 n.s. (win 0-1: OCR +0.053*, text VQA -0.037*).
+    -> 1-2 = 0-1 on OCR, without the text-set VQAScore drop.
+  - Schedule vs fixed ratio at 300 ep (wsched seed1 / seed2_half1 ckpt-300 vs mixed_ratio_16_b512 ckpt-300): OCR +0.014 / -0.008 n.s.,
+    exact +1.5pp* / +0.8pp n.s., align PickScore n.s., text VQAScore +0.040* / +0.030*, align VQAScore -0.003 n.s. / -0.020*.
+    (Caveat: wsched runs used the older batch shapes.) -> schedule gives no OCR gain; small text-prompt VQAScore gain.
+  - Seed classifier (630745, logs/seed_select/base/analysis.txt; base SD1.5, 10 sampling steps eta 0, 128+128 prompts x 10 seeds):
+    NoisyCLIP picks better seeds from denoising step 1 for PickScore (best-of-10 gain +0.0069*, 20% of oracle; step 3 27%, step 5
+    33%), CLIP-L (step 3 36%), text-set OCR (step 1 14%, step 3 28%*) and text-set VQAScore (step 3 24%, step 5 40%); align-set VQAScore
+    only from step 5 (16%). Within-prompt rho small (0.1-0.35), AUROC 0.55-0.70. NoisyCLIP >= plain CLIP-Phi and >= VAE decode at
+    steps 1-3; StitchVM best from step 5 (CLIP-L 59%), ~0 before step 3.
+  - Window 3-4 (630748/630749) vs 2-3 at 300 ep: OCR 0.115 (-0.020*), exact n.s., align PickScore n.s., text PickScore -0.005*,
+    VQAScore align -0.019*. Window curve at 300 ep (OCR): 0-1 0.188, 1-2 0.185, 2-3 0.135, 3-4 0.115, 4-5 0.131.
+  - Equal-epoch confirmations (630984, confirm_ckpts.slurm): window 0-1 throughout minus two-phase (2-3 for 500 ep, then 0-1), OCR / exact:
+    300 ep +0.039* / +1.1pp, 500 +0.141* / +1.6pp, 600 +0.059* / +1.9pp, 700 +0.039* / +2.8pp*, 800 +0.058* / +2.3pp*, 900 -0.031* / -0.2pp,
+    1000 -0.032* / +3.8pp*. 0-1 throughout OCR plateaus ~0.29-0.34 from 500 ep, exact keeps rising (4.3 -> 9.7%); two-phase catches up
+    on OCR ~400 ep after switching to 0-1. Align PickScore diffs within +-0.004.
+- 2026-11-28: window 2-3 control queued (user OK): 631088 train `mixed_win23_cont_1gpu` (= mixed_wsched_cont but window 2-3 kept; checkpoint-N =
+  total 500+N) -> 631089 eval_run_confirm_vqa mixed_win23_cont 500 -> 631090 confirm_ckpts 100-400 -> then 630240/630241 (1,500 epochs).
+  - Plain CLIP-L on Phi(x0_hat) judge (630750/630751, mixed_b512_clipphi ckpt-300) vs NoisyCLIP (mixed_ratio_16_b512): OCR 0.115 vs 0.135
+    (-0.020*), exact +0.6pp n.s., align PickScore -0.0011 n.s., VQAScore -0.015 / -0.005 n.s.; in-training align PickScore lower at all 5
+    ckpts (0.815-0.816 vs 0.817-0.820). vs base 10: PickScore +0.0025*, VQAScore +0.018* / +0.019*. -> NoisyCLIP fine-tuning helps a little.
+  - 2026-11-28: report v54: Schedules = S1-S4 (NoisyCLIP only; in-house-scorer runs removed on user request), controlled comparisons split
+    into 6 one-change tables + conclusion (scripts/report/edit_{sched,controlled,clipphi}_1128.py); seed section filled (edit_seeds_1128.py).
+  - StitchVM judge on the b512 recipe (630752/630753, mixed_b512_svm ckpt-300) vs NoisyCLIP (mixed_ratio_16_b512): OCR 0.173 vs 0.135 (+0.037*),
+    exact 4.3% vs 1.8% (+2.5pp*), text PickScore +0.0054*, align CLIP +0.015* (its teacher), align PickScore -0.0005 n.s., VQAScore -0.009 / +0.019 n.s.
+    vs base 10: OCR +0.070*, PickScore +0.0031*, VQAScore +0.024* / +0.043*. BUT in-training OCR below NoisyCLIP at ckpt 60-240, equal at 300
+    (0.169 vs 0.160) -> text gain not solid; needs a 2nd seed. Report v55 (table 5, Judges, StitchVM decision, Conclusion 4; edit_svm_1129.py).
+- 2026-11-29: Google-meeting pitch page https://claude.ai/artifact/4g17Dqchibww82YDJhUeLx (scripts/report/google_pitch/template.html ->
+  build_google_pitch.py; refs auto-numbered) + speaker script https://claude.ai/artifact/6HjQFzP2hmby7bywhb7Uzz (google_pitch/script_src.html ->
+  build_google_script.py). Job 631161 nc_eval.slurm (scripts/nc_eval.py -> logs/nc_eval/<name>: NoisyCLIP training-reward score on the
+  confirmation images, base 6/10/15/50, cont1000 6/8/10/15, win01_1000 10) queued after 631090; 630240 (1,500 ep) now after 631161.
+  - 2026-11-29 (user): nc_eval 631161 CANCELLED (not needed). Replaced by 631163 train `mixed_win01_wsched1000_1gpu` (train_mixed_1000.slurm:
+    1,000 epochs from scratch, window 0-1, weight schedule v2 for 60 epochs then 50/80; base weights 100/80 so the schedule ends at 50/80)
+    -> 631164 eval_run_confirm_vqa mixed_win01_wsched1000 1000 -> 630240/630241 (1,500 ep). Compare with mixed_win01_cont ckpt-700 (fixed 50/80;
+    note it restarted the optimizer at epoch 300) and wsched_cont ckpt-500 (schedule, window 2-3 -> 0-1). ETA train ~Tue 03:30.
+  - 2026-11-29 (user): 1,500-epoch run 630240 + eval 630241 CANCELLED "for now" (config mixed_cont1500_1gpu kept; resubmit with
+    train_mixed_b512.slurm-style launcher + eval_run_confirm_vqa mixed_cont1500 500 if asked).
+  - **Window 2-3 control (631088-631090 done 2026-11-29 23:25; mixed_win23_cont ckpt-N = total 500+N, confirmations, new seeds):** OCR / exact at
+    total 600-1000: 0.162/3.1%, 0.163/2.8%, 0.178/2.8%, 0.221/3.5%, 0.161/3.3% (500 ep: 0.175/3.6%) -> flat. Two-phase minus 2-3 throughout:
+    +0.077*, +0.142*, +0.106*, +0.096*, +0.179* OCR; exact +1.6..+3.3pp (sig from 700). Align PickScore within -0.004..+0.001. -> the gain after
+    epoch 500 comes from switching to steps 0-1, not from longer training. Google report v30 + script v18 updated; supervisor report table 2 not yet.
+  - 2026-11-30: Google report section 04 got "Progress during training" (two-phase 1,000-ep model per checkpoint at 10 + 15 sampling steps;
+    generated by scratchpad ckpt_charts2.py + ckpt_data.json; image grids ckpt_text/ckpt_align from build_meeting1124_imgs.py). Job 631252
+    `ckpt15_eval.slurm` (after 631164): 15-step confirmations + VQAScore for epochs 300/600/700/800/900 -> logs/phase3_confirm/ck15_e<epoch>;
+    fill them into the charts/table when done. "Schedule" renamed "reward-weight warm-up" in the Google report/script (supervisor's wording).
+  - 2026-11-30 (user: max two GPUs at a time on nsdl2): 631252 replaced by 631254 (ckpt15_eval, batch 64, runs now, parallel to 631163).
+    Queued after it: 631255 train `mixed_b512_win01_orm_1gpu` (= mixed_b512_win01 but alignment = CLIP-L on the final decoded image; port
+    29641) -> 631256 eval_run_confirm_vqa mixed_b512_win01_orm 300. Compare with mixed_b512_win01 checkpoint-300 (one change: the judge).
+  - **631254 done 2026-11-30 09:54** (15 sampling steps, two-phase model): OCR / exact / VQAScore align at epoch 300, 600, 700, 800, 900 =
+    0.175/3.5%/0.612, 0.272/5.4%/0.620, 0.316/5.2%/0.605, 0.319/6.8%/0.625, 0.336/7.3%/0.631 (1000: 0.372/7.6%/0.640). Google report v39
+    (progress charts complete + 15-step grids ckpt15_text/ckpt15_align), script v29. 631255 (CLIP-L final-image judge, steps 0-1) started 09:54.
+  - **631255/631256 done 2026-11-30 21:53** (mixed_b512_win01_orm ckpt-300 = CLIP-L on the final image, trained steps 0-1) vs mixed_b512_win01
+    (NoisyCLIP): OCR 0.294 vs 0.188 (+0.106*), exact +0.3pp n.s., align PickScore -0.0047*, VQAScore align -0.019 n.s. / text +0.035*.
+    In-training OCR level at ckpt 120-240 (0.18-0.20 both), split only at 300 (0.27 vs 0.19). Grids: no repeated words. One seed.
+    -> with steps 0-1 the final-image judge helps OCR; NoisyCLIP still better on alignment. Google report v40 + script v30 (section 06 part 3).
+  - **631163/631164 done 2026-12-01 06:19** (mixed_win01_wsched1000 ckpt-1000: warm-up, steps 0-1, 1,000 ep in one go) vs mixed_win01_cont ckpt-700
+    (fixed 50/80): OCR 0.299 vs 0.308 (-0.010 n.s.), exact 3.0% vs 9.7% (-6.6pp*), align PickScore -0.0036*, VQAScore align -0.015 n.s. / text -0.029*.
+    In-training exact 4-9% over ep 400-1000 (noisy). vs base 50: OCR +0.118*, exact -0.7 n.s. -> warm-up does not help at 1,000 ep.
+    Google report v41 + script v31 (section 06 part 4). Queue empty.
+  - 2026-12-01: speaker script (6HjQFzP2hmby7bywhb7Uzz) is now editable in place (Edit/Save, `artifact` capability; editor added by
+    build_google_script.py). The user's browser edits are NOT in script_src.html: `Artifact read` the live version and merge before any republish.
+  - 2026-12-03 (user: regular CLIP twin of the 1,000-epoch model; chose CLIP-L on the final image, only the 1,000-epoch twin): config
+    `mixed_win01_orm_cont_1gpu` (= mixed_win01_cont but align_reward clip; from mixed_b512_win01_orm ckpt-300, +700 ep, trained steps 0-1;
+    checkpoint-N = total 300+N) -> 632420 train (train_mixed_cont700.slurm, port 29651) -> 632421 eval_run_confirm_vqa mixed_win01_orm_cont 700.
+    Compare with mixed_win01_cont (NoisyCLIP) at equal checkpoints; ~21 h.
+  - 2026-12-03 seed pick without oracle (supervisor's intended test; `scripts/seed_pick_hits.py` -> logs/seed_select/base/pick_hits.txt, no GPU):
+    NoisyCLIP's argmax seed after step k is its own final (step-9) favourite in 21/41/61% (align) and 16/50/69% (text) of prompts after
+    steps 1/3/5 (chance 10%); top-3 94% at step 5. Same pick is the PickScore best 14-22% (align) / 20-32% (text), VQAScore best 12-20%,
+    OCR best 32-37% (chance 25%). Replaced the oracle-share table in Google report section 03 (v52, two charts + table) and the script (v54).
+  - 2026-12-03: job 632427 `lowsteps_eval.slurm` (base + cont1000 at 1-5 sampling steps, confirmation setting + VQAScore ->
+    logs/phase3_confirm/{base,cont1000}_s{1..5}) to extend the Google report section-04 sampling-steps charts (now x axis 0-20, no value labels).
+  - 2026-12-03 (user: both on the same GPU): 632420 + 632427 cancelled, replaced by ONE job 632428 `shared_clip_lowsteps.slurm` (one H200:
+    CLIP continuation training + 1-5 step eval in parallel; logs logs/shared_632428_{train,lowsteps}.log). 632421 (CLIP eval) now afterany:632428.
+  - 2026-12-03 (Google meeting follow-ups, user: "do these 3 by order of importance"), all chained in the 2nd nsdl2 slot:
+    (1) `mixed_b512_win01_ncfinal_1gpu` (= mixed_b512_win01 + NoisyCLIP on the decoded final image as a 5th alignment term,
+        MixedReward nc_final) -> 632430 train -> 632431 eval (300). Compare with mixed_b512_win01 ckpt-300.
+    (2) NoisyOCR feasibility `scripts/noisyocr_feasibility.py` (noisyocr.slurm, 632433, after 632431): OCR-prompt trajectories of
+        logs/stitchvm/traj (17k), PaddleOCR labels on decoded final latents, per-step NoisyCLIP / UNet-feature probe / x0_hat CNN
+        predictors of final OCR, held-out within-prompt Spearman + top-1 -> logs/noisyocr/v1/report.txt (smoke first).
+    (3) Branching GRPO: config.sample.branch=2 (pipeline branch_generators: siblings share step-0 noise; train_sd15.branch_advantages:
+        transition 0 = branch mean vs group, transition 1 = image vs sibling) -> `mixed_b512_win01_branch_1gpu`, train_branch.slurm
+        (1-epoch smoke + sibling check, then 300 ep) 632436 -> eval 632437 (afterok). Compare with mixed_b512_win01 ckpt-300.
+  - **1-5 sampling-step eval done 2026-12-04 03:22** (inside 632428; logs/phase3_confirm/{base,cont1000}_s{1..5} + phase3_judge). OCR base/ours
+    at 1-5 sampling steps: 0.000/0.000, 0.001/0.010, 0.030/0.123, 0.053/0.226, 0.060/0.251; VQAScore align 0.033/0.033, 0.077/0.147,
+    0.302/0.500, 0.478/0.593, 0.516/0.624. 1 sampling step = identical blur for both; ours > base 50 on OCR and VQAScore from 4 sampling
+    steps. Google report v56: section-04 charts now 1-20 sampling steps. CLIP-continuation training (632428) still running.
+  - **(1) Final-image NoisyCLIP term (632430/632431 done 2026-12-04; mixed_b512_win01_ncfinal ckpt-300 vs mixed_b512_win01 ckpt-300,
+    confirmation, new seeds, 10 sampling steps):** align PickScore +0.0027*, align CLIP +0.0016*, neg-acc +0.006 n.s., VQAScore align -0.001 n.s.,
+    **text-set VQAScore +0.047*** (removes the window-0-1 text-set drop; now 0.560 vs base 0.526 n.s.), text PickScore +0.0057*, text CLIP
+    +0.0039*, OCR +0.001 n.s., exact -0.4pp n.s. In-training OCR lower at ckpt 120-240 (0.125-0.150 vs 0.169-0.203), equal at 300. One seed.
+    Not yet in any report. 632433 (NoisyOCR) running.
+- 2026-12-04 (user: "do all of those" = next-steps plan). Two serial chains on nsdl2 (afterany; 632437 changed to afterany:632436):
+  slot 1 (after 632421): 632534 `aux_eval.slurm` [(a) scripts/bench_inference.py -> logs/bench_inference/v1 (s/img, J/img, VRAM vs
+  sampling steps, base + ours); (b) scripts/text_edit_eval.py (zero-shot blended-latent word replacement, base 10/50 vs ours 10 =
+  cont1000 and win01_1000) -> logs/text_edit/v1, smoke first; (c) seed_select --lora cont1000 -> logs/seed_select/cont1000 + pick_hits]
+  -> 632535/632536 mixed_b512_win01_s2 -> 632537/632538 mixed_b512_win01_orm_s2 -> 632539/632540 mixed_final1000 (1,000 ep).
+  slot 2 (after 632437): 632541/632542 mixed_b512_win01_ncfinal_s2 -> 632543/632544 mixed_final1000_s2 -> 632545/632546
+  mixed_ratio_16_b512_s2 -> 632547/632548 mixed_b512_svm_s2. Seed-2 configs = seed 43 (`_seed2` in config/grpo.py).
+  Final recipe `mixed_final1000_1gpu`: NoisyCLIP + nc_final, trained steps 0-1, fixed 50/80, 1,000 ep from scratch. **If branching
+  (632436/632437) wins, set config.sample.branch = 2 in mixed_final1000_1gpu before 632539/632543 start** (config read at job start).
+  Paper 2026-12-04 (backup scratchpad neurips_2026.tex.bak1204): new paragraph "Does the judge pick the best seed early?" (sec:res_nc),
+  1-5 sampling-step sentence in "Longer training on the latent spark", final-image term in Ablations; paper_overleaf.zip rebuilt.
+  Page limit still unchecked (no LaTeX on the cluster). To add later: final recipe, seed-2 results, inference cost, editing.
+- 2026-12-04 ideas from tese_final.pdf (Alzheimer MRI forecasting LDM thesis; user's supervisor suggested it): (1) equal-compute
+  baseline + (5) stratified results -> `scripts/thesis_audit.py` -> logs/thesis_audit/summary.txt (no GPU). Results: ours 1 sample
+  (10 sampling steps) vs base best-of-10 picked by NoisyCLIP (10x compute): OCR +0.172* (two-phase) / +0.140* (win01_1000), text
+  PickScore +0.010*, align PickScore -0.002 n.s., align VQAScore -0.003 n.s., text VQAScore -0.061*. Strata: OCR gain largest on
+  one-word 5-7-char targets (+0.25); 2-word / >=8-char targets OCR +0.09..+0.17 but exact gain 0; gain also on prompts where
+  base never succeeds; alignment gain on every GenAI-Bench skill except negation (VQA n.s.).
+  (2) "seed floor" trajectory divergence per denoising step (`scripts/trajectory_divergence.py`, traj_div.slurm) -> job 632568,
+  inserted in slot 1 after aux 632534 (632535 now afterany:632568) -> logs/traj_divergence/v1.
+- 2026-12-04 16:20: NoisyOCR 632433 TIMEOUT (8 h, still in the CPU PaddleOCR stage at ~1,700 imgs/h; nothing saved, OCR was
+  only saved at the end). Script split: `--stage gpu` (decode -> logs/noisyocr/v1/imgs.npy memmap + features) and `--stage cpu`
+  (resumable OCR chunks ocr_part.npy/ocr_done.npy, then train + report, runs without a GPU). Jobs: 632594 noisyocr_gpu.slurm
+  (slot 1, after 632568; 632535 now afterany:632594) -> 632595 noisyocr_cpu.slurm (partition cpu_only, 48 CPUs, 40 OCR workers;
+  resubmit to continue if it times out). Branching 632436 FAILED its sibling check (siblings 0.118 vs other branches 3.97: bf16
+  numerics, noise is shared) -> check made relative (< 10% of the branch gap) in train_branch.slurm; rerun 632596 -> eval 632597
+  (slot 2, after 632542); 632543 (final1000_s2) now afterany:632597. Branch result ~Sat midday, before 632539 starts.
+- **2026-12-04 22:40 results (not in any report yet):**
+  - CLIP twin (632428/632421, mixed_win01_orm_cont ckpt-700 = CLIP-L on the final image, 1,000 ep, steps 0-1) vs NoisyCLIP twin
+    (mixed_win01_cont ckpt-700): OCR 0.388 vs 0.308 (+0.079*) BUT exact 6.1% vs 9.7% (-3.6pp*), align PickScore -0.011* (= base 10),
+    neg-acc -0.017*, text PickScore -0.004*, VQAScore align 0.606 vs 0.634 / text 0.554 vs 0.587 (NoisyCLIP better), align CLIP +0.003 n.s.
+    OCR-up/exact-down -> check repetition (no robustness run yet).
+  - Inference cost (logs/bench_inference/v1, H200, batch 1 / 16): 10 vs 50 sampling steps 4.2x/4.3x faster, 4.6x/4.4x less energy;
+    4 steps 8.0x/8.5x faster, 9.5x/8.9x less energy; peak VRAM 2.6/11.6 GB at every step count; ours (merged LoRA) = base cost.
+  - Text editing (logs/text_edit/v1, only 92 legible sources of 256): strength 1, OCR ours 0.138 / win01_1000 0.143 vs base 10 0.064
+    (+0.07*) and base 50 0.111; line_exact ~1-4% (weak); strength 0.8 gains small. Old word never left. Seam PSNR equal.
+  - seed_select cont1000 (trained model): NoisyCLIP pick = PickScore best 15-19% (base 14-22%); best-of-10 on ours: align PickScore
+    +0.007* over base best-of-10, OCR 0.411 (+0.242*), VQAScore +0.03 n.s. (logs/thesis_audit/summary.txt rerun).
+  - Traj divergence 632568 pending (Priority, cluster busy).
+- **2026-12-05 NoisyOCR v2 done (632594 GPU 27 min, 632595 CPU 3h13; logs/noisyocr/v1/report.txt):** held-out 109 prompts x 16 seeds,
+  within-prompt Spearman with final OCR: NoisyCLIP 0.10/0.13/0.16/0.20 at steps 2/3/4/5 (plateau ~0.2 to step 8); UNet-feature probe
+  0.15/0.20/0.20/0.19 (best 0.26 at step 4 on the window-2-3 sampler); x0_hat-32px CNN ~0.1. Gate (>= 0.3 by step 2-4) NOT met.
+  Even at step 8 every predictor is ~0.2 -> pooled features / 32x32 x0_hat lose text detail (limit of these predictors, not proof
+  that no noisy OCR judge can work).
+- **Trajectory divergence done (632568, logs/traj_divergence/v1):** ratio = MSE(model, base | same seed) / seed floor. All models stay
+  well below a seed change: final image 0.17 (win45) .. 0.26 (win01) at 300 ep, 0.33-0.34 at 1,000 ep; OCR prompts change more than
+  align. On x0_hat the change peaks at denoising step 2-3 for EVERY window (LoRA acts at all steps at inference) and is larger the
+  earlier the trained window (step-0 x0 ratio 0.107 win01 -> 0.024 win45). z_k ratio ~0 early (shared noise dominates).
+- 2026-12-05: all 3-5 Dec results added to the reports. Supervisor report v59 (new section #dec "New results (3-5 December)",
+  10 one-change tables; windows 1-2 / 3-4 cells filled in). Google report v57 (06 3c CLIP twin at 1,000 ep, 3d final-image term;
+  07 equal compute + strata + seed floor; 08 inference cost; 09 long words; new section 10 "Follow-ups from the 3 December
+  meeting", Suggestions now 11). Speaker script v55 built from the LIVE version (scripts/report/google_pitch/script_live/index.html;
+  script_src.html is stale, do not rebuild from it).
+- 2026-12-05 paper REWRITTEN as a standard article (user: "not a log of everything since the beginning"; Overleaf said 12 1/3
+  pages, limit 9). New title "Steering the Latent Spark: Few-Step Text-to-Image Generation with RL and a Noise-Aware Process
+  Judge". Main text ~3.3k words: intro, related work, method (window 0-1, NoisyCLIP on Phi(x0_hat) + final-image term, reward),
+  setup, results (tab:main steps 4-50, fig steps.pdf, fig qual_text.jpg; tab:ablate window / judge / final-image term; "is it
+  real": robustness, seed 2, best-of-10, strata, seed floor), limitations (NoisyOCR negative, VAE still needed for OCR),
+  conclusion. Appendix: hparams, judge on SD1.5 (noisy_views, nc_steps), inference cost, strata table, editing, qual_align.
+  Dropped: OCR-gradient diagnosis story, option 1/2 remedies, pruning, step-count schedule, in-house scorer. Old version:
+  git history (commit 9ab08eb) + scratchpad backup. Figures by scripts/paper_figures.py. Checklist still all TODO.
+- 2026-12-05 cleanup: deleted 60 obsolete files (SD3 leftovers, old SD1.5 OCR-only and phase-3 curriculum launchers, option-2
+  DRaFT code, finished benchmarks, cancelled nc_eval, superseded noisyocr.slurm, one-off report edit scripts, Nov 10-12 report
+  builders, unused paper figures). Speaker-script source is now scripts/report/google_pitch/script_live/index.html
+  (build_google_script.py + script_src.html deleted). Queued jobs only use eval_run_confirm(_vqa), train_mixed_b512,
+  train_mixed_1000, train_branch, train_mixed_cont700 - all kept.

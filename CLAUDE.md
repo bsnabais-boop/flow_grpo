@@ -902,3 +902,9 @@ Auto-eval: nohup `phase3_autoeval_runs.sh`, log `logs/phase3_autoeval3.log`.
   builders, unused paper figures). Speaker-script source is now scripts/report/google_pitch/script_live/index.html
   (build_google_script.py + script_src.html deleted). Queued jobs only use eval_run_confirm(_vqa), train_mixed_b512,
   train_mixed_1000, train_branch, train_mixed_cont700 - all kept.
+- 2026-12-05 (user: CLIP twin check yes; final recipe AFTER branching; paper = 7 pages in Overleaf after the rewrite):
+  632794 ocr_robustness_cliptwin.slurm -> logs/ocr_robustness/v5_cliptwin (base 10/50, NoisyCLIP vs CLIP-L 1,000-ep twins).
+  Chains now: slot 1 632535 -> 632536 -> 632794 -> 632537/632538 (orm_s2) -> 632545/632546 (ratio16_s2, moved from slot 2)
+  -> 632539/632540 (final seed 1, also afterany:632597). Slot 2: 632542 -> 632596/632597 (branching) -> 632543/632544
+  (final seed 2) -> 632547/632548 (svm_s2). **632539 and 632543 are HELD (scontrol hold)**: after the branching result, set
+  config.sample.branch = 2 in mixed_final1000_1gpu if it wins (user decides), then `scontrol release 632539 632543`.

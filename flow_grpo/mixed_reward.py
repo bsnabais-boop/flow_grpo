@@ -28,6 +28,11 @@ and only on prompts with a text target.
 PRM query points: prm_fracs (fractions of the trajectory, e.g. 0.4, 0.6, 0.8, 1.0) are mapped to step indices for the
 current number of denoising steps (needed with a steps curriculum); prm_steps (fixed indices) is used otherwise.
 
+ocr_steps (2026-12-08, Google meeting: "why OCR only on the final image?"): process OCR. For text prompts the x0_hat
+prediction after each listed denoising step is decoded with TAESD (tiny decoder, no VAE) and read by PaddleOCR; the OCR
+reward is the mean over those steps. The final image (VAE) is still OCR-read, but only for logging ("ocr"), so training
+curves stay comparable with older runs; the reward uses "ocr_reward". Needs the OCR pool (ocr_workers > 0).
+
 nc_final (2026-12-03, Google meeting: "also use alignment at the end"): with align="noisyclip", NoisyCLIP also scores the
 decoded FINAL image (decoded anyway for OCR) and that score joins the average as one more term:
 alignment = mean(NC(Phi(x0_hat)) at the PRM steps, NC(final image)). Default False = unchanged behaviour.
@@ -54,7 +59,7 @@ class MixedReward:
     def __init__(self, device, align="prm", prm_dir=None, phi_path=None, prm_steps=(3, 5, 7, 9),
                  align_weight=100.0, ocr_weight=80.0, clip_name="openai/clip-vit-large-patch14",
                  weight_schedule=None, prm_fracs=None, noisyclip_name="asiimo/noisyclip", noisyclip_input="zt",
-                 ocr_workers=0, stitchvm_dir=None, nc_phi_t=None, nc_final=False):
+                 ocr_workers=0, stitchvm_dir=None, nc_phi_t=None, nc_final=False, ocr_steps=None):
         from phase1_noisyclip import Clip, project, nc_project  # noqa: E402
         import flow_grpo.rewards
         self.device, self.align = device, align
@@ -68,6 +73,12 @@ class MixedReward:
         self.clip = Clip(clip_name, device)
         # ocr_workers > 0: PaddleOCR in a pool of CPU processes (flow_grpo/ocr_pool.py), used through submit()
         self.ocr_pool = None
+        self.ocr_steps = set(ocr_steps) if ocr_steps else set()
+        assert not self.ocr_steps or ocr_workers > 0, "ocr_steps needs the OCR pool (ocr_workers > 0)"
+        if self.ocr_steps:
+            from diffusers import AutoencoderTiny
+            self.taesd_dtype = torch.float16 if torch.device(device).type == "cuda" else torch.float32  # fp16 crawls on CPU
+            self.taesd = AutoencoderTiny.from_pretrained("madebyollin/taesd", torch_dtype=self.taesd_dtype).to(device).eval()
         if ocr_workers > 0:
             from flow_grpo.ocr_pool import ParallelOcr
             self.ocr_pool = ParallelOcr(ocr_workers)
@@ -121,11 +132,20 @@ class MixedReward:
         self._num_steps = num_steps
         self._text = self.clip.text(list(prompts))
         self._scores = []
+        self._ocr_futs = []   # process OCR: one list of futures per step in ocr_steps
+        self._ocr_idx = [k for k, p in enumerate(prompts) if has_text_target(p)]
+        prompts = list(prompts)
         if self.align not in ("prm", "noisyclip", "stitchvm"):
+            assert not self.ocr_steps, "ocr_steps needs a process alignment judge (the x0 callback)"
             return None
 
         @torch.no_grad()
         def cb(i, t, x0, zt=None):
+            if i in self.ocr_steps and self._ocr_idx:
+                img = self.taesd.decode(x0[self._ocr_idx].to(self.taesd_dtype), return_dict=False)[0]
+                img = ((img.float() + 1) / 2).clamp(0, 1)
+                arr = (img * 255).round().to(torch.uint8).cpu().numpy().transpose(0, 2, 3, 1)
+                self._ocr_futs.append(self.ocr_pool.submit(list(arr), [prompts[k] for k in self._ocr_idx]))
             if i not in self.prm_steps:
                 return
             if self.align == "stitchvm":
@@ -177,6 +197,9 @@ class MixedReward:
             arr = (images[idx] * 255).round().clamp(0, 255).to(torch.uint8).cpu().numpy().transpose(0, 2, 3, 1)
             futures = self.ocr_pool.submit(list(arr), [prompts[k] for k in idx])
         images_text = images[idx] if (idx and futures is None) else None
+        step_futs = list(self._ocr_futs) if self.ocr_steps else None
+        if step_futs is not None:
+            assert not idx or len(step_futs) == len(self.ocr_steps), "pipeline did not decode every OCR step"
 
         def finish():
             ocr = torch.full((B,), float("nan"), device=self.device)
@@ -186,8 +209,14 @@ class MixedReward:
                 else:
                     scores, _ = self.ocr(images_text, [prompts[k] for k in idx], [{"target_text": prompts[k]} for k in idx])
                 ocr[idx] = torch.as_tensor([float(x) for x in scores], device=self.device)
-            total = w_align * align + w_ocr * torch.nan_to_num(ocr, nan=0.0)
-            return {"avg": total, "align": align, "clip_final": clip_final, "ocr": ocr}
+            ocr_reward = ocr
+            if step_futs is not None:
+                ocr_reward = torch.full((B,), float("nan"), device=self.device)
+                if idx:
+                    per_step = torch.tensor([[f.result() for f in futs] for futs in step_futs], device=self.device)
+                    ocr_reward[idx] = per_step.mean(0)
+            total = w_align * align + w_ocr * torch.nan_to_num(ocr_reward, nan=0.0)
+            return {"avg": total, "align": align, "clip_final": clip_final, "ocr": ocr, "ocr_reward": ocr_reward}
         return finish
 
     @torch.no_grad()

@@ -575,7 +575,8 @@ def main(_):
                                    ocr_workers=int(config.sample.get("ocr_workers", 0)),
                                    stitchvm_dir=config.sample.get("stitchvm_dir", None),
                                    nc_phi_t=config.sample.get("nc_phi_t", None),
-                                   nc_final=bool(config.sample.get("nc_final", False)))
+                                   nc_final=bool(config.sample.get("nc_final", False)),
+                                   ocr_steps=config.sample.get("ocr_steps", None))
         if config.sample.align_reward == "stitchvm":   # base-UNet head (LoRA disabled inside MixedReward)
             mixed_reward.set_unet(pipeline.unet, compute_text_embeddings([""], text_encoder, tokenizer,
                                                                          device=accelerator.device))
@@ -871,7 +872,7 @@ def main(_):
                 comp = s_["rewards"]()
                 s_["rewards"] = {"avg": torch.stack([comp["avg"].float()] * num_train_timesteps, dim=1),
                                  "ori_avg": comp["avg"].float(),
-                                 **{k: comp[k].float() for k in ("align", "clip_final", "ocr")}}
+                                 **{k: comp[k].float() for k in ("align", "clip_final", "ocr", "ocr_reward")}}
             rewards_dict = samples[-1]["rewards"]
         t_sampled = time.time()
         # collate samples into dict where each entry has shape (num_batches_per_epoch * sample.batch_size, ...)

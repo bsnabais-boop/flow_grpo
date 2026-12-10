@@ -23,7 +23,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-OUT = "scripts/report/meeting1124/img"
+OUT = os.environ.get("PHI_OUT", "scripts/report/meeting1124/img")
 STEPS = [0, 1, 3, 5, 7, 9]
 ROWS = [0, 8]
 
@@ -68,7 +68,7 @@ for a, r in enumerate(ROWS):
         rgb = project(lat, phi)
         s = nc_score(rgb, prompts[a])
         ax[2 * a, c].imshow(rgb[0].permute(1, 2, 0).numpy(), interpolation="nearest")
-        ax[2 * a, c].set_title(f"step {i} (t={ts[i]})\nNoisyCLIP {s:.3f}", fontsize=8)
+        ax[2 * a, c].set_title(f"denoising step {i} (t={ts[i]})\nNoisyCLIP {s:.3f}", fontsize=8)
         ax[2 * a + 1, c].imshow(vae_decode(lat)[0].permute(1, 2, 0).numpy())
     ax[2 * a, 0].set_ylabel("Φ(x̂₀)\n64×64", fontsize=9)
     ax[2 * a + 1, 0].set_ylabel("VAE(x̂₀)\n512×512", fontsize=9)

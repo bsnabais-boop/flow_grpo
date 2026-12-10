@@ -1575,14 +1575,37 @@ def mixed_ratio_16_b512_s2_1gpu():     # reference arm of the StitchVM compariso
 def mixed_b512_svm_s2_1gpu():          # StitchVM judge, trained steps 2-3
     return _seed2(mixed_b512_svm_1gpu(), 'mixed_b512_svm_s2')
 
+def mixed_b512_win01_tocr_1gpu():
+    # 2026-12-08 (Google meeting: "why OCR only on the final image?"): process OCR. = mixed_b512_win01_1gpu (NoisyCLIP,
+    # trained denoising steps 0-1, 50/80, 300 epochs) but the OCR reward = mean PaddleOCR score of TAESD(x0_hat) after
+    # denoising steps 5, 7 and 9 (no VAE in the reward). OCR of the VAE-decoded final image is still logged ("ocr").
+    # One change vs mixed_b512_win01. Launcher train_tocr.slurm (1-epoch smoke test, then 300 epochs).
+    config = mixed_b512_win01_1gpu()
+    config.sample.ocr_steps = (5, 7, 9)
+    config.save_dir = 'logs/phase3/mixed_b512_win01_tocr'
+    return config
+
 def mixed_final1000_1gpu():
     # Final recipe, 1,000 epochs from scratch in one go (launcher train_mixed_1000.slurm, checkpoint every 100):
-    # NoisyCLIP judge + NoisyCLIP on the final image (nc_final), trained denoising steps 0-1, fixed weights 50/80.
-    # Set config.sample.branch = 2 here BEFORE the job starts if the branching run (mixed_b512_win01_branch) wins.
-    config = mixed_b512_win01_ncfinal_1gpu()
+    # NoisyCLIP judge (Phi(x0_hat) after denoising steps 3/5/7/9), trained denoising steps 0-1, fixed weights 50/80.
+    # 2026-12-07 (user): NO final-image NoisyCLIP term (seed-1 gain did not reproduce with seed 2) and NO branching
+    # (lost to plain steps 0-1: OCR -0.032*, align PickScore -0.004*). = mixed_b512_win01_1gpu run for 1,000 epochs.
+    config = mixed_b512_win01_1gpu()
     config.num_epochs = 1000
     config.save_dir = 'logs/phase3/mixed_final1000'
     return config
 
 def mixed_final1000_s2_1gpu():
     return _seed2(mixed_final1000_1gpu(), 'mixed_final1000_s2')
+
+def mixed_tocr1000_1gpu():
+    # 2026-12-09 candidate final recipe: = mixed_final1000_1gpu but the OCR reward is PaddleOCR on TAESD(x0_hat) after
+    # denoising steps 5/7/9 (process OCR; 300-epoch test beat final-image OCR on both seeds). Used only if the
+    # robustness check (logs/ocr_robustness/v6_tocr) shows real words, not partial credit.
+    config = mixed_final1000_1gpu()
+    config.sample.ocr_steps = (5, 7, 9)
+    config.save_dir = 'logs/phase3/mixed_tocr1000'
+    return config
+
+def mixed_tocr1000_s2_1gpu():
+    return _seed2(mixed_tocr1000_1gpu(), 'mixed_tocr1000_s2')

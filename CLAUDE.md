@@ -908,3 +908,50 @@ Auto-eval: nohup `phase3_autoeval_runs.sh`, log `logs/phase3_autoeval3.log`.
   -> 632539/632540 (final seed 1, also afterany:632597). Slot 2: 632542 -> 632596/632597 (branching) -> 632543/632544
   (final seed 2) -> 632547/632548 (svm_s2). **632539 and 632543 are HELD (scontrol hold)**: after the branching result, set
   config.sample.branch = 2 in mixed_final1000_1gpu if it wins (user decides), then `scontrol release 632539 632543`.
+- 2026-12-06 results: seed 2 of steps 0-1 300 ep (632535/6) OCR 0.229 (+0.127* vs base 10; seed 1 +0.086*), reproduces. Seed 2 of the
+  final-image NoisyCLIP term (632542) does NOT reproduce seed 1 (vs seed-2 steps 0-1: OCR -0.055*, align PickScore -0.002*, text VQA
+  +0.017 n.s.) -> proposed to drop it from mixed_final1000 (user to decide). CLIP twin robustness (632794, logs/ocr_robustness/v5_cliptwin):
+  CLIP twin more partial-credit OCR (strict +0.099*) but fewer exact words on all readers (PaddleOCR line -3.1pp*, TrOCR -4.0pp*, EasyOCR
+  -1.9pp*), fewer text lines (1.7 vs 2.5), no repetition. Branching 632596 trained (300 ep); eval 632597 waiting for a GPU.
+- 2026-12-06 supervisor report (GVJCGnFRpqxFzA7cwQukvq, v60) REWRITTEN to cover only 30 Nov - 6 Dec (user request): built by
+  scripts/report/dec06/{gather.py -> data.json, build_imgs.py -> img/, build.py -> index.html}; build.py takes CSS/diagram/refs/editor
+  from scripts/report/dec06/live.html (= the live page; re-read the artifact into it before rebuilding, the user may edit in browser).
+- **2026-12-07 results + final recipe decision:** branching (632596/632597, mixed_b512_win01_branch ckpt-300) vs steps 0-1 seed 1: OCR 0.156 vs 0.188
+  (-0.032*), exact -1.3pp n.s., align PickScore -0.0043*, VQAScore align 0.583 vs 0.610 (-0.027*) -> NOT used. CLIP-L final-image judge seed 2
+  (632537/632538) vs NoisyCLIP seed 2: OCR -0.005 n.s. (seed 1 was +0.106*), exact +0.8pp n.s., align PickScore -0.0050*, neg-acc -0.016* ->
+  NoisyCLIP better on both seeds. Ratio 1.6 seed 2 (632545/632546) = seed 1 (OCR 0.131 vs 0.135 n.s.). User: drop nc_final + no branching.
+  `mixed_final1000_1gpu` now = mixed_b512_win01_1gpu for 1,000 epochs (NoisyCLIP, steps 0-1, 50/80); 632539 (seed 1) and 632543 (seed 2)
+  released 2026-12-07 ~10:00 -> evals 632540 / 632544; then 632547/632548 StitchVM seed 2. Supervisor report v67: numbered sections with
+  "What I did" / "What I gathered" boxes, new section 15 Branching, 16 Status.
+- 2026-12-07 (user: max ONE GPU at a time again; a second only if many nsdl2 GPUs are idle): 632543 (final seed 2) now
+  afterany:632540, i.e. one serial chain. 632539 (final seed 1) started 2026-12-07 13:46, ~109 s/epoch -> done ~2026-12-08 20:00.
+- 2026-12-08 (Google-meeting criticism "why OCR only on the final image?"; user: no no-OCR ablation, do the rest):
+  (1) process OCR: `MixedReward(ocr_steps=...)` decodes x0_hat with TAESD after the listed denoising steps for text prompts
+      and uses the mean PaddleOCR score as the OCR reward (logged `reward_ocr_reward`; `reward_ocr` = OCR of the VAE final
+      image, log only). Config `mixed_b512_win01_tocr_1gpu` (steps 5/7/9, else = mixed_b512_win01), launcher
+      `train_tocr.slurm` (1-epoch smoke, then 300 ep) -> eval_run_confirm_vqa mixed_b512_win01_tocr 300. Compare with
+      mixed_b512_win01 ckpt-300 (and _s2).
+  (2) NoisyOCR v2 `scripts/noisyocr_v2.py` (noisyocr2_gpu.slurm -> noisyocr2_cpu.slurm, logs/noisyocr/v2): CNN on the full
+      64x64 x0_hat latent with a CTC reading head on the target word + BCE head for the final OCR; also PaddleOCR on
+      TAESD(x0_hat) per step on the held-out trajectories. Same data/labels/held-out prompts as v1. Gate rho >= 0.3 by step 2-4.
+  Final seed 2 (632543) waits behind these and is HELD until the user decides (if process OCR holds up, the final recipe
+  may switch to it). StitchVM seed 2 stays last.
+- **2026-12-09 results (confirmations, new seeds, 10 sampling steps, H200):**
+  - Final recipe seed 1 (632539/632540, mixed_final1000 ckpt-1000) vs previous best (mixed_win01_cont ckpt-700): OCR 0.315 vs 0.308
+    n.s., exact 8.7% vs 9.7% n.s., neg-acc +0.018*, text PickScore +0.0025*, align PickScore/VQAScore n.s. vs base 50: OCR +0.133*,
+    exact +5.0pp*, align PickScore = base 50, VQAScore +0.072* / +0.086*. -> same level as the two-part run, in one clean run.
+  - Process OCR (633538/633539, mixed_b512_win01_tocr ckpt-300) vs final-image OCR seed 1 / seed 2: OCR +0.082* / +0.041*, exact
+    +0.3 / +1.2pp n.s., text PickScore +0.009* / +0.007*, text VQAScore +0.068* / +0.018 (borderline), alignment unchanged. Cost
+    ~110 vs 108.5 s/epoch.
+  - NoisyOCR v2 (logs/noisyocr/v2/report.txt): FAILED, rho 0.10-0.14 at steps 2-4 (CTC reading head ~0). PaddleOCR on TAESD(x0_hat)
+    passes the bar: 0.22 / 0.31 / 0.49 / 0.62 at denoising steps 2/3/4/5.
+  - Plan (user OK): 633655 ocr_robustness_tocr.slurm -> logs/ocr_robustness/v6_tocr (base 10, win01 s1/s2, tocr; 10 sampling steps).
+    If strict/exact/EasyOCR/TrOCR hold up and no repetition: release 633656 (mixed_tocr1000_1gpu, HELD) -> 633657 eval -> 633658
+    mixed_tocr1000_s2 -> 633659 eval, and cancel 632543/632544. Otherwise cancel 633656-633659 and release 632543 (final seed 2).
+    StitchVM seed 2 (632547/632548) must then be re-chained after the last job (it now waits on 632544).
+- **Process-OCR robustness (633655, logs/ocr_robustness/v6_tocr, 10 sampling steps) vs final-image OCR seed 1 / seed 2:** strict
+  (no substring credit) +0.088* / +0.037*, TrOCR score +0.073* / +0.052*, TrOCR exact +2.1pp (borderline) / +3.1pp*, EasyOCR strict
+  +0.069* / +0.035*, line-exact n.s. (+0.1 / +0.8pp), repetition 0.1% (lower), text lines 2.05 vs 2.46 / 2.22 (fewer stray lines)*.
+  -> real gain, not partial credit. FINAL RECIPE SWITCHED to process OCR: 632543/632544 cancelled, 633656 released.
+  Chain: 633656 mixed_tocr1000 -> 633657 eval -> 633658 mixed_tocr1000_s2 -> 633659 eval -> 632547/632548 StitchVM seed 2.
+  The non-process 1,000-epoch run (mixed_final1000 seed 1) stays as the paired reference for mixed_tocr1000.
